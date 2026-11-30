@@ -26,6 +26,12 @@ export interface ScrcpyDisplaySettings {
   /** Prefer camera as video source when true (unless forceCamera overrides). */
   camera: boolean;
   cameraId: string;
+  /**
+   * Camera facing when no explicit cameraId is set.
+   * Empty/undefined emits no flag so scrcpy picks the first camera
+   * (a hardcoded "back" fails on front-only/external-only devices).
+   */
+  cameraFacing?: "" | "front" | "back" | "external";
   cameraSize: string;
   cameraFps: number;
   windowBorderless: boolean;
@@ -105,6 +111,33 @@ function pushHwdec(args: string[], mode: string | undefined): void {
   }
 }
 
+/** Valid values for scrcpy --camera-facing; anything else (e.g. a tampered settings.json) is dropped. */
+const CAMERA_FACINGS = ["front", "back", "external"] as const;
+
+function normalizeCameraFacing(facing: string | undefined): string | null {
+  if (!facing) {
+    return null;
+  }
+  const lower = facing.trim().toLowerCase();
+  return (CAMERA_FACINGS as readonly string[]).includes(lower) ? lower : null;
+}
+
+/**
+ * Append camera selection flags shared by every camera launch path.
+ * cameraId wins over cameraFacing; with neither, emit nothing so scrcpy
+ * selects the first available camera instead of failing on a missing facing.
+ */
+function pushCameraSelection(args: string[], display: ScrcpyDisplaySettings): void {
+  if (display.cameraId) {
+    args.push("--camera-id", display.cameraId);
+    return;
+  }
+  const facing = normalizeCameraFacing(display.cameraFacing);
+  if (facing) {
+    args.push(`--camera-facing=${facing}`);
+  }
+}
+
 function normalizeVideoCodec(videoCodec: string): string | null {
   if (!videoCodec || videoCodec === "h264" || videoCodec === "h264 (default)") {
     return null;
@@ -152,17 +185,14 @@ export function buildScrcpyArgs(options: BuildScrcpyArgsOptions): string[] {
 
   if (options.cameraOnly) {
     args.push("--video-source=camera");
-    if (display.cameraId) {
-      args.push("--camera-id", display.cameraId);
-    } else {
-      args.push("--camera-facing=back");
-    }
+    pushCameraSelection(args, display);
     if (display.cameraSize) {
       args.push("--camera-size", display.cameraSize);
     }
     if (display.cameraFps && display.cameraFps !== 30) {
       args.push("--camera-fps", String(display.cameraFps));
     }
+    if (!enableAudio) args.push("--no-audio");
     pushHwdec(args, encoding.hwdec);
     if (server.tunnelMode === "forward") args.push("--force-adb-forward");
     if (server.cleanup === false) args.push("--no-cleanup");
@@ -201,9 +231,7 @@ export function buildScrcpyArgs(options: BuildScrcpyArgsOptions): string[] {
 
   if (cameraMode) {
     args.push("--video-source=camera");
-    if (display.cameraId) {
-      args.push("--camera-id", display.cameraId);
-    }
+    pushCameraSelection(args, display);
     if (display.cameraSize) {
       args.push("--camera-size", display.cameraSize);
     }

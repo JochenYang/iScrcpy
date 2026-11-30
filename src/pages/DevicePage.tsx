@@ -1,19 +1,29 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { motion, useReducedMotion } from "motion/react";
+import { Plus, Smartphone, Usb, Wifi } from "lucide-react";
 import { electronAPI } from "../utils/electron";
 import { showToast } from "../utils/toast";
 import DeviceCard from "../components/DeviceCard";
 import FileManager from "../components/FileManager";
 import { useDeviceStore } from "../store/deviceStore";
-import { DeviceInfo } from "../types/electron";
-import i18n from "../i18n";
+import { loadDevices } from "../hooks/useDeviceEvents";
+import { Button } from "@/components/motion/button/base";
+import { Input } from "@/components/motion/input";
+import { Loader } from "@/components/motion/loader";
+import { RefreshButton } from "@/components/motion/refresh-button";
+import { EASE_OUT } from "@/lib/ease";
+import { useSoundSettings } from "@/lib/sound";
 
 export default function DevicePage() {
   const { t } = useTranslation();
+  const reduce = useReducedMotion();
+  const soundEnabled = useSoundSettings().enabled;
   const {
     devices,
     knownDevices,
     mirroringDevices,
+    connectingDevices,
     addMirroringDevice,
     removeMirroringDevice,
     addRecordingDevice,
@@ -22,203 +32,59 @@ export default function DevicePage() {
     addCameraDevice,
     removeCameraDevice,
   } = useDeviceStore();
-  const [refreshing, setRefreshing] = useState(false);
   const [wifiIp, setWifiIp] = useState("");
   const [showWifiInput, setShowWifiInput] = useState(false);
   const [fileManagerDevice, setFileManagerDevice] = useState<{id: string; name: string} | null>(null);
   const [isInitializing, setIsInitializing] = useState(true);
 
-  // Use ref to track knownDevices to avoid infinite loop
-  const knownDevicesRef = useRef(knownDevices);
-  knownDevicesRef.current = knownDevices;
-
-  // Concurrency control: prevent multiple simultaneous loadDevices calls
-  const isLoadingDevicesRef = useRef(false);
-
-  type LoadDevicesOptions = {
-    silent?: boolean;
-    forceRefresh?: boolean;
-  };
-
-  const loadDevices = useCallback(async (options: LoadDevicesOptions = {}) => {
-    // Bail out if already loading to prevent race conditions
-    if (isLoadingDevicesRef.current) {
-      return;
-    }
-    isLoadingDevicesRef.current = true;
-
-    const silent = options.silent ?? false;
-    const forceRefresh = options.forceRefresh ?? false;
-    if (!silent) {
-      setRefreshing(true);
-    }
-
-    let retryCount = 0;
-    const maxRetries = 3;
-    /** Outcome of this loadDevices call — only bulk-offline on definitive failure/empty after retries. */
-    let loadSucceededWithList = false;
-    let definitiveEmptyOrFailure = false;
-
-    while (retryCount < maxRetries) {
-      try {
-        const result = await electronAPI.adbDevices();
-        if (result.success && result.devices) {
-          const currentDevices = result.devices as DeviceInfo[];
-
-          // Successful non-empty list: apply merge and stop. Never re-poll to "confirm offline".
-          if (currentDevices.length > 0) {
-            const now = Date.now();
-            const known = knownDevicesRef.current;
-            const removed = useDeviceStore.getState().removedDevices;
-
-            const currentDeviceMap = new Map(currentDevices.map(d => [d.id, d]));
-
-            const mergedDevices = currentDevices.map(device => {
-              const existing = known.find(d => d.id === device.id);
-              if (existing) {
-                return {
-                  ...device,
-                  lastSeen: now,
-                  name: device.name !== "Unknown Device" ? device.name : existing.name,
-                };
-              }
-              return { ...device, lastSeen: now };
-            });
-
-            const updatedKnown = known.map(knownDevice => {
-              const current = currentDeviceMap.get(knownDevice.id);
-              if (current) {
-                return {
-                  ...knownDevice,
-                  name: current.name !== "Unknown Device" ? current.name : knownDevice.name,
-                  status: current.status,
-                  lastSeen: now,
-                };
-              }
-              // Not in ADB list: keep last status (tracker remove event owns offline)
-              return knownDevice;
-            });
-
-            for (const device of currentDevices) {
-              const isInUpdatedKnown = updatedKnown.find(d => d.id === device.id);
-              const wasRemoved = removed.some(d => d.id === device.id);
-              const isUsbDevice = device.status === "device" && !device.id.includes(":");
-
-              if (!isInUpdatedKnown && (!wasRemoved || isUsbDevice)) {
-                updatedKnown.push({
-                  ...device,
-                  lastSeen: now,
-                  name: device.name !== "Unknown Device" ? device.name : device.id,
-                });
-              }
-            }
-
-            useDeviceStore.setState({ devices: mergedDevices, knownDevices: updatedKnown });
-            loadSucceededWithList = true;
-
-            if (forceRefresh) {
-              const wifiDevicesNeedingReconnect = updatedKnown.filter(d => {
-                if (d.type !== "wifi") return false;
-                if (currentDevices.some(curr => curr.id === d.id)) return false;
-                const wasConnected = d.status === "connected" || d.status === "connecting";
-                if (!wasConnected) return false;
-                const disconnectDuration = now - (d.lastSeen || 0);
-                return disconnectDuration > 10000;
-              });
-
-              for (const device of wifiDevicesNeedingReconnect) {
-                setTimeout(() => {
-                  electronAPI.connectWifi(device.id);
-                }, 2000);
-              }
-            }
-
-            break;
-          }
-
-          // success + empty list: retry then mark empty only if still empty after retries
-          retryCount++;
-          if (retryCount < maxRetries) {
-            await new Promise(resolve => setTimeout(resolve, 500 * Math.pow(2, retryCount - 1)));
-            continue;
-          }
-          definitiveEmptyOrFailure = true;
-        } else {
-          // ADB command failed
-          retryCount++;
-          if (retryCount < maxRetries) {
-            await new Promise(resolve => setTimeout(resolve, 500 * Math.pow(2, retryCount - 1)));
-            continue;
-          }
-          definitiveEmptyOrFailure = true;
-        }
-      } catch (error) {
-        console.error("Failed to load devices:", error);
-        retryCount++;
-        if (retryCount < maxRetries) {
-          await new Promise(resolve => setTimeout(resolve, 500 * Math.pow(2, retryCount - 1)));
-          continue;
-        }
-        definitiveEmptyOrFailure = true;
-      }
-    }
-
-    // Bulk offline only when this attempt never got a non-empty success (no second unconditional poll)
-    if (!loadSucceededWithList && definitiveEmptyOrFailure) {
-      console.warn("ADB empty/failed after retries, marking known devices offline");
-      const known = useDeviceStore.getState().knownDevices;
-      const now = Date.now();
-      const updatedKnown = known.map(knownDevice => ({
-        ...knownDevice,
-        status: "offline",
-        lastSeen: now,
-      }));
-      useDeviceStore.setState({
-        devices: [],
-        knownDevices: updatedKnown,
-      });
-    }
-
-    setRefreshing(false);
-    isLoadingDevicesRef.current = false;
-  }, []);
-
   const connectDevice = useCallback(async (deviceId: string, _options?: { record?: boolean; recordAudio?: boolean; camera?: boolean }) => {
-    const device = devices.find((d) => d.id === deviceId);
-    const result = await electronAPI.connectDevice(deviceId);
-    if (result.success) {
-      addMirroringDevice(deviceId);
-      
-      // Remove from removedDevices and add to knownDevices when connecting
-      const { removedDevices, knownDevices } = useDeviceStore.getState();
-      if (removedDevices.some(d => d.id === deviceId) && device) {
-        useDeviceStore.setState({
-          removedDevices: removedDevices.filter(d => d.id !== deviceId),
-          knownDevices: [...knownDevices, { ...device, lastSeen: Date.now() }]
-        });
+    const {
+      connectingDevices: connecting,
+      addConnectingDevice,
+      removeConnectingDevice,
+    } = useDeviceStore.getState();
+    if (connecting.includes(deviceId)) return;
+
+    addConnectingDevice(deviceId);
+    try {
+      const device = devices.find((d) => d.id === deviceId);
+      const result = await electronAPI.connectDevice(deviceId);
+      if (result.success) {
+        addMirroringDevice(deviceId);
+
+        // Remove from removedDevices and add to knownDevices when connecting
+        const { removedDevices, knownDevices } = useDeviceStore.getState();
+        if (removedDevices.some(d => d.id === deviceId) && device) {
+          useDeviceStore.setState({
+            removedDevices: removedDevices.filter(d => d.id !== deviceId),
+            knownDevices: [...knownDevices, { ...device, lastSeen: Date.now() }]
+          });
+        }
+
+        // Initialize audio state from settings
+        const settings = await electronAPI.loadSettings();
+        const displaySettings = settings.display as { enableAudio?: boolean } | undefined;
+        const audioEnabled = displaySettings?.enableAudio !== false;
+        if (audioEnabled) {
+          setAudioEnabled(deviceId, true);
+        }
+
+        showToast(
+          t("devices.toast.screenMirroringStarted", {
+            deviceName: device?.name || deviceId,
+          })
+        );
+        await loadDevices({ silent: true });
+      } else {
+        showToast(
+          t("devices.toast.screenMirroringFailed") +
+            `: ${result.error || t("devices.toast.unknownError")}`
+        );
       }
-      
-      // Initialize audio state from settings
-      const settings = await electronAPI.loadSettings();
-      const displaySettings = settings.display as { enableAudio?: boolean } | undefined;
-      const audioEnabled = displaySettings?.enableAudio !== false;
-      if (audioEnabled) {
-        setAudioEnabled(deviceId, true);
-      }
-      
-      showToast(
-        t("devices.toast.screenMirroringStarted", {
-          deviceName: device?.name || deviceId,
-        })
-      );
-      await loadDevices({ silent: true });
-    } else {
-      showToast(
-        t("devices.toast.screenMirroringFailed") +
-          `: ${result.error || t("devices.toast.unknownError")}`
-      );
+    } finally {
+      removeConnectingDevice(deviceId);
     }
-  }, [devices, addMirroringDevice, setAudioEnabled, t, loadDevices]);
+  }, [devices, addMirroringDevice, setAudioEnabled, t]);
 
   const disconnectDevice = useCallback(async (deviceId: string) => {
     const result = await electronAPI.disconnectDevice(deviceId);
@@ -232,7 +98,7 @@ export default function DevicePage() {
       );
       await loadDevices({ silent: true });
     }
-  }, [devices, removeMirroringDevice, t, loadDevices]);
+  }, [devices, removeMirroringDevice, t]);
 
   const handleRemoveDevice = useCallback((deviceId: string) => {
     // Remove from knownDevices and add to removedDevices
@@ -379,7 +245,7 @@ export default function DevicePage() {
 
   const connectAll = async () => {
     const disconnected = devices.filter(
-      (d) => !mirroringDevices.includes(d.id) && d.status !== "unauthorized"
+      (d) => !mirroringDevices.includes(d.id) && d.status === "device"
     );
     if (disconnected.length === 0) {
       showToast(t("devices.toast.noDevicesToConnect"));
@@ -392,147 +258,22 @@ export default function DevicePage() {
   };
 
   useEffect(() => {
-    // Initial load - show loading state immediately
-    setIsInitializing(true);
-    // Don't call loadDevices here, deviceTracker will add devices via device-change event
-    // Just set initializing to false after a short delay to allow device-change to be handled
-    setTimeout(() => {
+    // Load immediately on mount so the card state reflects ADB before the first poll.
+    let cancelled = false;
+    let pollInterval: ReturnType<typeof setInterval> | undefined;
+    loadDevices({ silent: true }).finally(() => {
+      if (cancelled) return;
       setIsInitializing(false);
-    }, 1000);
-    // Silent polling every 10 seconds to update device status (reduced from 5s to save CPU)
-    const pollInterval = setInterval(() => {
-      loadDevices({ silent: true, forceRefresh: true });
-    }, 10000);
-    return () => clearInterval(pollInterval);
-  }, [loadDevices]);
-
-  // Use ref to track devices without causing re-renders
-  const devicesRef = useRef(devices);
-  devicesRef.current = devices;
-
-  // Use ref for store actions to avoid re-binding
-  const removeMirroringDeviceRef = useRef(removeMirroringDevice);
-  removeMirroringDeviceRef.current = removeMirroringDevice;
-
-  useEffect(() => {
-    // Define handlers - these reference refs instead of dependencies
-    const handleScrcpyExit = async (deviceId: string) => {
-      console.log(`Scrcpy exited for device: ${deviceId}`);
-
-      // Check if this device was already removed from mirroringDevices
-      // If so, it was handled by disconnectDevice and we should skip the toast
-      const currentMirroringDevices = useDeviceStore.getState().mirroringDevices;
-      if (!currentMirroringDevices.includes(deviceId)) {
-        console.log(`Device ${deviceId} already removed from mirroringDevices, skipping toast`);
-        return;
-      }
-
-      removeMirroringDeviceRef.current(deviceId);
-      const device = devicesRef.current.find((d) => d.id === deviceId);
-      // Use i18n.t directly to get the current language translation
-      // This fixes the issue where language changes aren't reflected in toast messages
-      showToast(
-        i18n.t("devices.toast.screenMirroringDisconnected", {
-          deviceName: device?.name || deviceId,
-        })
-      );
-      await loadDevices({ silent: true });
-    };
-
-    const handleCameraExit = (deviceId: string) => {
-      console.log(`Camera exited for device: ${deviceId}`);
-      useDeviceStore.getState().removeCameraDevice(deviceId);
-      showToast(i18n.t("devices.toast.cameraStopped"));
-    };
-
-    const handleScrcpyStarted = (deviceId: string) => {
-      console.log(`Scrcpy started for device: ${deviceId}`);
-      addMirroringDevice(deviceId);
-    };
-
-    const handleDeviceChange = (_event: any, data: { type: string; device: any }) => {
-      console.log(`Device change: ${data.type}`, data.device);
-      if (data.type === "remove") {
-        // Device disconnected - immediately update status to offline
-        // No need to wait for ADB, device tracker already confirmed disconnection
-        const { knownDevices, devices } = useDeviceStore.getState();
-        const deviceId = data.device.id;
-
-        // Update knownDevices
-        const updatedKnown = knownDevices.map(d =>
-          d.id === deviceId ? { ...d, status: "offline", lastSeen: Date.now() } : d
-        );
-
-        // Update devices
-        const updatedDevices = devices.map(d =>
-          d.id === deviceId ? { ...d, status: "offline", lastSeen: Date.now() } : d
-        );
-
-        useDeviceStore.setState({ knownDevices: updatedKnown, devices: updatedDevices });
-        console.log(`Device ${deviceId} marked as offline`);
-      } else if (data.type === "add") {
-        // Device connected - update both devices list and knownDevices
-        // This ensures consistency between the two state sources
-        const { devices, knownDevices } = useDeviceStore.getState();
-        const device = data.device;
-
-        // Check if device exists in devices
-        const existingInDevices = devices.find(d => d.id === device.id);
-        // Check if device exists in knownDevices
-        const existingInKnown = knownDevices.find(d => d.id === device.id);
-
-        let updatedDevices = devices;
-        let updatedKnown = knownDevices;
-
-        // Add to devices if not exists
-        if (!existingInDevices) {
-          updatedDevices = [...devices, { ...device, lastSeen: Date.now() }];
-        }
-
-        // Add to knownDevices if not exists (for frontend refresh consistency)
-        if (!existingInKnown) {
-          updatedKnown = [...knownDevices, { ...device, lastSeen: Date.now() }];
-        } else {
-          // Update existing known device status to connected
-          updatedKnown = knownDevices.map(d =>
-            d.id === device.id ? { ...d, status: "connected", lastSeen: Date.now() } : d
-          );
-        }
-
-        useDeviceStore.setState({ devices: updatedDevices, knownDevices: updatedKnown });
-      }
-    };
-
-    // Bind all event listeners once on mount
-    if (typeof electronAPI.onScrcpyExit === "function") {
-      electronAPI.onScrcpyExit(handleScrcpyExit);
-    }
-    if (typeof electronAPI.onScrcpyStarted === "function") {
-      electronAPI.onScrcpyStarted(handleScrcpyStarted);
-    }
-    if (typeof electronAPI.onCameraExit === "function") {
-      electronAPI.onCameraExit(handleCameraExit);
-    }
-    if (typeof electronAPI.onDeviceChange === "function") {
-      electronAPI.onDeviceChange(handleDeviceChange);
-    }
-
-    // Cleanup on unmount only
+      // Silent polling every 10 seconds to update device status (reduced from 5s to save CPU)
+      pollInterval = setInterval(() => {
+        loadDevices({ silent: true, forceRefresh: true });
+      }, 10000);
+    });
     return () => {
-      if (typeof electronAPI.removeScrcpyExitListener === "function") {
-        electronAPI.removeScrcpyExitListener();
-      }
-      if (typeof electronAPI.removeScrcpyStartedListener === "function") {
-        electronAPI.removeScrcpyStartedListener();
-      }
-      if (typeof electronAPI.removeCameraExitListener === "function") {
-        electronAPI.removeCameraExitListener();
-      }
-      if (typeof electronAPI.removeDeviceChangeListener === "function") {
-        electronAPI.removeDeviceChangeListener();
-      }
+      cancelled = true;
+      if (pollInterval) clearInterval(pollInterval);
     };
-  }, []); // Empty dependency array - bind once on mount
+  }, []);
 
   // Refresh device status when page becomes visible (e.g., after switching tabs)
   useEffect(() => {
@@ -545,7 +286,7 @@ export default function DevicePage() {
 
     document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
-  }, [loadDevices]);
+  }, []);
 
   // Merge knownDevices and devices to get complete device list with latest status
   // Use useMemo to avoid recalculating on every render
@@ -557,21 +298,9 @@ export default function DevicePage() {
 
     // First add all known devices
     for (const device of knownDevices) {
-      const currentStatus = deviceStatusMap.get(device.id);
-      let finalStatus: string;
-      if (currentStatus !== undefined) {
-        // Device is currently detected by ADB, use real-time status
-        finalStatus = currentStatus;
-      } else if (device.type === "wifi") {
-        // WiFi device not detected: use cached status (may be temporarily offline in ADB)
-        finalStatus = device.status || "offline";
-      } else {
-        // USB device not detected: mark as offline
-        finalStatus = "offline";
-      }
       allDevicesMap.set(device.id, {
         ...device,
-        status: finalStatus,
+        status: deviceStatusMap.get(device.id) ?? device.status,
         lastSeen: Date.now(),
       });
     }
@@ -593,48 +322,41 @@ export default function DevicePage() {
   }, [devices, knownDevices]);
 
   return (
-    <div className="content-wrapper">
-      <div className="page-header">
-        <h1>{t("devices.title")}</h1>
-        <div className="header-actions">
-          <button
-            className="btn btn-outline"
-            onClick={() => loadDevices({ silent: false, forceRefresh: true })}
-            disabled={refreshing}
-          >
-            {refreshing ? (
-              <span className="spinner" />
-            ) : (
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-                <path d="M14 8a6 6 0 11-1.5-4" stroke="currentColor" strokeWidth="1.5" fill="none" />
-                <path d="M14 2v3h-3" />
-              </svg>
-            )}
-            {t("devices.refresh")}
-          </button>
-          <button className="btn btn-outline" onClick={connectAll}>
+    <div className="flex flex-col gap-8 p-8">
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-semibold">{t("devices.title")}</h1>
+        <div className="flex items-center gap-2">
+          <RefreshButton
+            onRefresh={() => loadDevices({ silent: false, forceRefresh: true })}
+            labels={{
+              refresh: t("devices.refresh"),
+              refreshing: t("devices.refreshButton.refreshing"),
+              updated: t("devices.refreshButton.updated"),
+            }}
+            sound={soundEnabled}
+            className="h-8"
+          />
+          <Button variant="primary" size="sm" onClick={connectAll}>
             {t("devices.connectAll")}
-          </button>
+          </Button>
         </div>
       </div>
 
-      <div className="device-section">
-        <h2 className="section-title">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-            <rect x="2" y="4" width="4" height="8" rx="1" />
-            <rect x="10" y="4" width="4" height="8" rx="1" />
-          </svg>
+      <section className="flex flex-col gap-4">
+        <h2 className="flex items-center gap-2 text-base font-medium text-muted-foreground">
+          <Usb size={16} />
           {t("devices.usbDevices")}
         </h2>
-        <div className="device-list" id="usb-devices">
+        <div className="flex flex-col gap-3" id="usb-devices">
           {usbDevices.map((device) => {
             // device.status is already updated with latest ADB status
             return (
               <DeviceCard
                 key={device.id}
                 device={device}
-                isConnected={device.status === "device" || device.status === "connected"}
+                isConnected={device.status === "device"}
                 isMirroring={mirroringDevices.includes(device.id)}
+                isConnecting={connectingDevices.includes(device.id)}
                 onConnect={connectDevice}
                 onDisconnect={disconnectDevice}
                 onEnableWifi={enableWifiMode}
@@ -649,55 +371,65 @@ export default function DevicePage() {
             );
           })}
         </div>
-      </div>
+      </section>
 
-      <div className="device-section">
-        <h2 className="section-title">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-            <path d="M2 8a6 6 0 0112 0" stroke="currentColor" strokeWidth="2" fill="none" />
-            <circle cx="8" cy="8" r="2" stroke="currentColor" strokeWidth="2" />
-          </svg>
+      <section className="flex flex-col gap-4">
+        <h2 className="flex items-center gap-2 text-base font-medium text-muted-foreground">
+          <Wifi size={16} />
           {t("devices.wifiDevices")}
         </h2>
 
         {showWifiInput && (
-          <div className="wifi-input-container" style={{ marginBottom: "1rem", display: "flex", gap: "0.5rem" }}>
-            <input
-              type="text"
-              className="wifi-input"
+          <div className="flex items-center gap-2">
+            <Input
+              className="flex-1"
               placeholder={t("devices.inputIpPlaceholder")}
               value={wifiIp}
-              onChange={(e) => setWifiIp(e.target.value)}
+              onChange={setWifiIp}
               onKeyDown={(e) => e.key === "Enter" && connectWifiDevice()}
-              style={{ flex: 1, padding: "0.5rem", borderRadius: "4px", border: "1px solid #333", background: "#1a1a1f", color: "#fff" }}
             />
-            <button className="btn btn-primary btn-small" onClick={connectWifiDevice}>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={connectWifiDevice}
+            >
               {t("devices.connectBtn")}
-            </button>
-            <button className="btn btn-outline btn-small" onClick={() => { setShowWifiInput(false); setWifiIp(""); }}>
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setShowWifiInput(false);
+                setWifiIp("");
+              }}
+            >
               {t("devices.cancel")}
-            </button>
+            </Button>
           </div>
         )}
 
         {!showWifiInput && (
-          <button className="btn btn-outline" onClick={() => setShowWifiInput(true)} style={{ marginBottom: "1rem", display: "flex", alignItems: "center", gap: "0.5rem" }}>
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor">
-              <path d="M8 2v12M2 8h12" strokeWidth="2" />
-            </svg>
+          <Button
+            variant="outline"
+            size="sm"
+            className="self-start"
+            onClick={() => setShowWifiInput(true)}
+          >
+            <Plus size={14} />
             {t("devices.addWifiDevice")}
-          </button>
+          </Button>
         )}
 
-        <div className="device-list" id="wifi-devices">
+        <div className="flex flex-col gap-3" id="wifi-devices">
           {wifiDevices.map((device) => {
             // device.status is already updated with latest ADB status
             return (
               <DeviceCard
                 key={device.id}
                 device={device}
-                isConnected={device.status === "device" || device.status === "connected"}
+                isConnected={device.status === "device"}
                 isMirroring={mirroringDevices.includes(device.id)}
+                isConnecting={connectingDevices.includes(device.id)}
                 onConnect={connectDevice}
                 onDisconnect={disconnectDevice}
                 onStartRecord={startRecord}
@@ -711,27 +443,28 @@ export default function DevicePage() {
             );
           })}
         </div>
-      </div>
+      </section>
 
       {allDevices.length === 0 && (
-        <div className="empty-state visible">
+        <motion.div
+          initial={reduce ? false : { opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.2, ease: EASE_OUT }}
+          className="flex flex-col items-center gap-3 py-16 text-muted-foreground"
+        >
           {isInitializing ? (
             <>
-              <div className="spinner" style={{ width: 48, height: 48, marginBottom: 16 }} />
-              <p>{t("devices.detectingDevices")}</p>
+              <Loader size={48} label={t("devices.detectingDevices")} />
+              <p className="text-sm">{t("devices.detectingDevices")}</p>
             </>
           ) : (
             <>
-              <svg width="64" height="64" viewBox="0 0 64 64" fill="currentColor" opacity="0.3">
-                <rect x="16" y="8" width="32" height="48" rx="4" />
-                <rect x="20" y="48" width="24" height="4" />
-                <circle cx="32" cy="28" r="6" />
-              </svg>
-              <p>{t("devices.noDevices")}</p>
-              <span>{t("devices.noDevicesDesc")}</span>
+              <Smartphone size={48} strokeWidth={1.2} className="opacity-30" />
+              <p className="text-sm text-foreground">{t("devices.noDevices")}</p>
+              <span className="text-xs">{t("devices.noDevicesDesc")}</span>
             </>
           )}
-        </div>
+        </motion.div>
       )}
 
       {fileManagerDevice && (

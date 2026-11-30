@@ -1,7 +1,20 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { electronAPI } from "../utils/electron";
-import { Film, Music, Info, ChevronDown } from "lucide-react";
+import { showSuccess, showToast } from "../utils/toast";
+import { Film, Music, Info } from "lucide-react";
+import { Button } from "@/components/motion/button/base";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/motion/select";
+import { Switch } from "@/components/motion/switch";
+import { Loader } from "@/components/motion/loader";
+import { TextMorph } from "@/components/motion/text-morph";
+import { Tooltip } from "@/components/motion/tooltip";
 
 interface EncodingSettings {
   videoCodec: string;
@@ -23,6 +36,8 @@ export default function EncodingPage() {
     hwdec: "auto",
   });
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const savedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [deviceOptions, setDeviceOptions] = useState<
     Array<{
       label: string;
@@ -33,34 +48,41 @@ export default function EncodingPage() {
   >([]);
   const [loadingEncoders, setLoadingEncoders] = useState(false);
   const [currentDeviceId, setCurrentDeviceId] = useState<string | null>(null);
-  const [toast, setToast] = useState<{ message: string; visible: boolean }>({
-    message: "",
-    visible: false,
-  });
+  // Mirrors currentDeviceId for the device-change listener, whose effect has no deps.
+  const currentDeviceIdRef = useRef<string | null>(null);
+  currentDeviceIdRef.current = currentDeviceId;
+  // Only one Select panel may be open at a time: panels sit absolutely inside
+  // their field, so two open panels would paint over each other.
+  const [openSelect, setOpenSelect] = useState<string | null>(null);
 
   // Load settings on mount
   useEffect(() => {
     loadSettings();
   }, []);
 
-  // Listen for device changes
-  useEffect(() => {
-    const handleDeviceChange = (
-      _event: any,
-      data: { type: string; device: any }
-    ) => {
-      if (data.type === "connected") {
-        setCurrentDeviceId(data.device.id);
-      } else if (data.type === "disconnected") {
-        setCurrentDeviceId(null);
-        setDeviceOptions([]);
-      }
-    };
+  useEffect(() => () => clearTimeout(savedTimer.current), []);
 
-    electronAPI.onDeviceChange(handleDeviceChange);
-    return () => {
-      electronAPI.removeDeviceChangeListener();
-    };
+  // React to tracker device changes; unsubscribe precisely so the App-level
+  // listener in useDeviceEvents is left intact (removeDeviceChangeListener wipes all).
+  useEffect(() => {
+    const unsubscribe = electronAPI.onDeviceChange((_event, data) => {
+      if (data.type === "remove") {
+        // Selected device gone: drop it so encoder lookups don't target a stale serial.
+        if (currentDeviceIdRef.current === data.device.id) {
+          setCurrentDeviceId(null);
+          setDeviceOptions([]);
+        }
+        return;
+      }
+      if (
+        (data.type === "add" || data.type === "change") &&
+        data.device.status === "device"
+      ) {
+        // Adopt the first ready device when nothing is selected yet.
+        setCurrentDeviceId((current) => current ?? data.device.id);
+      }
+    });
+    return unsubscribe;
   }, []);
 
   // Initial device check
@@ -68,9 +90,7 @@ export default function EncodingPage() {
     const checkDevice = async () => {
       const devicesResult = await electronAPI.adbDevices();
       const devices = devicesResult.devices || [];
-      const connectedDevice = devices.find(
-        (d: any) => d.status === "connected" || d.status === "device"
-      );
+      const connectedDevice = devices.find((d) => d.status === "device");
 
       if (connectedDevice) {
         setCurrentDeviceId(connectedDevice.id);
@@ -114,9 +134,7 @@ export default function EncodingPage() {
       try {
         const devicesResult = await electronAPI.adbDevices();
         const devices = devicesResult.devices || [];
-        const connectedDevice = devices.find(
-          (d: any) => d.status === "connected" || d.status === "device"
-        );
+        const connectedDevice = devices.find((d) => d.status === "device");
         if (connectedDevice) {
           targetDeviceId = connectedDevice.id;
           setCurrentDeviceId(targetDeviceId);
@@ -129,13 +147,7 @@ export default function EncodingPage() {
     if (!targetDeviceId || loadingEncoders || deviceOptions.length > 0) {
       // Still no device, or already loaded
       if (!targetDeviceId && !loadingEncoders && deviceOptions.length === 0) {
-        setToast({
-          message: t("encoding.noDeviceConnected"),
-          visible: true,
-        });
-        setTimeout(() => {
-          setToast((prev) => ({ ...prev, visible: false }));
-        }, 2500);
+        showToast(t("encoding.noDeviceConnected"));
       }
       return;
     }
@@ -166,13 +178,7 @@ export default function EncodingPage() {
         setDeviceOptions(options);
 
         if (options.length > 0) {
-          setToast({
-            message: t("encoding.encodersLoaded", { count: options.length }),
-            visible: true,
-          });
-          setTimeout(() => {
-            setToast((prev) => ({ ...prev, visible: false }));
-          }, 2500);
+          showToast(t("encoding.encodersLoaded", { count: options.length }));
         }
       }
     } catch (error) {
@@ -225,212 +231,202 @@ export default function EncodingPage() {
   const handleSave = async () => {
     setSaving(true);
     await electronAPI.saveSettings("encoding", settings);
-    setToast({
-      message: t("encoding.saved"),
-      visible: true,
-    });
-    setTimeout(() => {
-      setToast((prev) => ({ ...prev, visible: false }));
-    }, 2500);
+    showSuccess(t("encoding.saved"));
     setSaving(false);
+    setSaved(true);
+    clearTimeout(savedTimer.current);
+    savedTimer.current = setTimeout(() => setSaved(false), 1500);
   };
 
   return (
-    <div className="content-wrapper">
-      {/* Toast notification */}
-      {toast.visible && <div className="toast">{toast.message}</div>}
-
-      <div className="page-header">
-        <h1>{t("encoding.title")}</h1>
-        <button
-          className="btn btn-primary"
-          onClick={handleSave}
-          disabled={saving}
-        >
-          {saving ? t("encoding.save") + "..." : t("encoding.save")}
-        </button>
+    <div className="flex flex-col gap-8 p-8">
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="text-2xl font-semibold">{t("encoding.title")}</h1>
+        <div className="flex items-center gap-2">
+          <Button variant="primary" onClick={handleSave} disabled={saving}>
+            <TextMorph>{saved ? t("encoding.saved") : t("encoding.save")}</TextMorph>
+          </Button>
+        </div>
       </div>
 
-      <div className="settings-card">
-        <div className="card-header">
-          <Film size={20} />
+      <section className="flex flex-col gap-6 rounded-2xl border border-border bg-card p-6">
+        <h2 className="flex items-center gap-2 text-base font-medium">
+          <Film size={18} className="text-primary" />
           {t("encoding.videoCodec")}
+        </h2>
+
+        <div className="flex flex-col gap-2">
+          <label className="text-sm text-muted-foreground">{t("encoding.videoCodec")}</label>
+          <Select
+            value={settings.videoCodec}
+            onValueChange={handleCodecChange}
+            open={openSelect === "videoCodec"}
+            onOpenChange={(open) => setOpenSelect(open ? "videoCodec" : null)}
+          >
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="h264">H.264 (AVC)</SelectItem>
+              <SelectItem value="h265">H.265 (HEVC)</SelectItem>
+              <SelectItem value="av1">AV1</SelectItem>
+              <SelectItem value="vp8">VP8</SelectItem>
+              <SelectItem value="vp9">VP9</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
-        <div className="card-body">
-          <div className="form-group">
-            <label>{t("encoding.videoCodec")}</label>
-            <select
-              value={settings.videoCodec}
-              onChange={(e) => handleCodecChange(e.target.value)}
-            >
-              <option value="h264">H.264 (AVC)</option>
-              <option value="h265">H.265 (HEVC)</option>
-              <option value="av1">AV1</option>
-              <option value="vp8">VP8</option>
-              <option value="vp9">VP9</option>
-            </select>
-          </div>
 
-          {/* Video Encoder Selection - Click to load */}
-          <div className="form-group">
-            <label>{t("encoding.videoEncoder")}</label>
+        {/* Video Encoder Selection - opening the list loads encoders from the device */}
+        <div className="flex flex-col gap-2">
+          <label className="text-sm text-muted-foreground">{t("encoding.videoEncoder")}</label>
 
-            {/* Loading */}
-            {loadingEncoders && (
-              <p className="form-hint text-muted">{t("encoding.loading")}</p>
-            )}
+          {loadingEncoders && (
+            <span className="flex items-center gap-2 text-xs text-muted-foreground">
+              <Loader size={16} label={t("encoding.loading")} />
+              {t("encoding.loading")}
+            </span>
+          )}
 
-            {/* Encoder select - Always visible to allow click-to-retry */}
-            <div className="encoder-select-wrapper">
-              <select
-                value={getEncoderDisplayValue()}
-                onChange={(e) => handleEncoderChange(e.target.value)}
-                onClick={handleEncoderDropdownClick}
-                className="encoder-select"
-                disabled={loadingEncoders}
-              >
-                {!currentDeviceId && !loadingEncoders && (
-                  <option value="" disabled>
-                    {t("encoding.noDeviceConnected")} - {t("encoding.clickToRetry")}
-                  </option>
+          <Select
+            value={getEncoderDisplayValue()}
+            onValueChange={handleEncoderChange}
+            open={openSelect === "videoEncoder"}
+            onOpenChange={(open) => {
+              setOpenSelect(open ? "videoEncoder" : null);
+              if (open) handleEncoderDropdownClick();
+            }}
+          >
+            <SelectTrigger>
+              <SelectValue
+                placeholder={
+                  loadingEncoders
+                    ? t("encoding.loading")
+                    : t("encoding.defaultEncoder")
+                }
+              />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="">{t("encoding.defaultEncoder")}</SelectItem>
+              {/* Keep the saved encoder visible before its device list is loaded */}
+              {settings.videoEncoder &&
+                !deviceOptions.some(
+                  (o) => o.value === getEncoderDisplayValue()
+                ) && (
+                  <SelectItem value={getEncoderDisplayValue()}>
+                    {getEncoderDisplayValue()}
+                  </SelectItem>
                 )}
+              {deviceOptions.map((option, index) => (
+                <SelectItem key={index} value={option.value}>
+                  {option.value}
+                  {option.isRecommended && " ★"}
+                  {option.isHardware && !option.isRecommended && " (hw)"}
+                  {!option.isHardware && !option.isRecommended && " (sw)"}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
 
-                <option value="">{t("encoding.defaultEncoder")}</option>
-                {/* Show saved encoder as hidden option if not in deviceOptions */}
-                {settings.videoEncoder &&
-                  !deviceOptions.some(
-                    (o) => o.value === getEncoderDisplayValue()
-                  ) && (
-                    <option
-                      value={getEncoderDisplayValue()}
-                      style={{ display: "none" }}
-                    >
-                      {getEncoderDisplayValue()}
-                    </option>
-                  )}
-                {deviceOptions.map((option, index) => (
-                  <option key={index} value={option.value}>
-                    {option.value}
-                    {option.isRecommended && " ★"}
-                    {option.isHardware && !option.isRecommended && " (hw)"}
-                    {!option.isHardware && !option.isRecommended && " (sw)"}
-                  </option>
-                ))}
-              </select>
-              {!deviceOptions.length && !loadingEncoders && (
-                <ChevronDown
-                  size={16}
-                  className="encoder-dropdown-icon"
-                  style={{
-                    position: "absolute",
-                    right: "12px",
-                    top: "50%",
-                    transform: "translateY(-50%)",
-                    pointerEvents: "none",
-                  }}
-                />
-              )}
-            </div>
-
-            {/* Selected encoder info */}
-            {settings.videoEncoder && (
-              <div className="selected-encoder-info">
-                <Info size={14} />
-                <span>
-                  {t("encoding.usingEncoder")}: {settings.videoEncoder}
-                </span>
-              </div>
-            )}
-
-            {/* Description */}
-            <p className="form-hint text-small">
-              {t("encoding.videoEncoderDesc")}
+          {!currentDeviceId && !loadingEncoders && (
+            <p className="text-xs text-muted-foreground">
+              {t("encoding.noDeviceConnected")} — {t("encoding.clickToRetry")}
             </p>
-          </div>
+          )}
 
-          <div className="form-group">
-            <label>{t("encoding.bitrateMode")}</label>
-            <select
-              value={settings.bitrateMode}
-              disabled
-              title={t("encoding.bitrateModeUnsupported")}
-              aria-disabled="true"
-            >
-              <option value="vbr">{t("encoding.vbr")}</option>
-              <option value="cbr">{t("encoding.cbr")}</option>
-            </select>
-            <p className="form-hint text-small text-muted">
-              {t("encoding.bitrateModeUnsupported")}
+          {settings.videoEncoder && (
+            <p className="flex items-center gap-2 text-xs text-muted-foreground">
+              <Info size={14} />
+              <span>
+                {t("encoding.usingEncoder")}: {settings.videoEncoder}
+              </span>
             </p>
-          </div>
+          )}
 
-          <label className="toggle-item">
-            <div className="toggle-item-left">
-              <span>{t("encoding.ignoreVideoEncoderConstraints")}</span>
-            </div>
-            <div className="toggle-switch">
-              <input
-                type="checkbox"
-                checked={settings.ignoreVideoEncoderConstraints}
-                onChange={(e) =>
-                  setSettings({
-                    ...settings,
-                    ignoreVideoEncoderConstraints: e.target.checked,
-                  })
-                }
-              />
-              <span className="toggle-slider" />
-            </div>
-          </label>
-          <p className="form-hint text-small">
-            {t("encoding.ignoreVideoEncoderConstraintsDesc")}
-          </p>
-
-          <label className="toggle-item">
-            <div className="toggle-item-left">
-              <span>{t("encoding.hwdec")}</span>
-            </div>
-            <div className="toggle-switch">
-              <input
-                type="checkbox"
-                checked={settings.hwdec !== "disabled"}
-                onChange={(e) =>
-                  setSettings({
-                    ...settings,
-                    hwdec: e.target.checked ? "auto" : "disabled",
-                  })
-                }
-              />
-              <span className="toggle-slider" />
-            </div>
-          </label>
-          <p className="form-hint text-small">
-            {t("encoding.hwdecDesc")}
-          </p>
+          <p className="text-xs text-muted-foreground">{t("encoding.videoEncoderDesc")}</p>
         </div>
-      </div>
 
-      <div className="settings-card">
-        <div className="card-header">
-          <Music size={20} />
+        <div className="flex flex-col gap-2">
+          <label className="text-sm text-muted-foreground">{t("encoding.bitrateMode")}</label>
+          <Tooltip content={t("encoding.bitrateModeUnsupported")} side="top">
+            <div>
+              <Select value={settings.bitrateMode} disabled>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="vbr">{t("encoding.vbr")}</SelectItem>
+                  <SelectItem value="cbr">{t("encoding.cbr")}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </Tooltip>
+          <p className="text-xs text-muted-foreground">{t("encoding.bitrateModeUnsupported")}</p>
+        </div>
+
+        <label className="flex items-center justify-between gap-6">
+          <span className="flex flex-col gap-1">
+            <span className="text-sm font-medium">{t("encoding.ignoreVideoEncoderConstraints")}</span>
+            <span className="text-xs text-muted-foreground">
+              {t("encoding.ignoreVideoEncoderConstraintsDesc")}
+            </span>
+          </span>
+          <Switch
+            checked={settings.ignoreVideoEncoderConstraints}
+            onCheckedChange={(checked) =>
+              setSettings({
+                ...settings,
+                ignoreVideoEncoderConstraints: checked,
+              })
+            }
+            ariaLabel={t("encoding.ignoreVideoEncoderConstraints")}
+          />
+        </label>
+
+        <label className="flex items-center justify-between gap-6">
+          <span className="flex flex-col gap-1">
+            <span className="text-sm font-medium">{t("encoding.hwdec")}</span>
+            <span className="text-xs text-muted-foreground">{t("encoding.hwdecDesc")}</span>
+          </span>
+          <Switch
+            checked={settings.hwdec !== "disabled"}
+            onCheckedChange={(checked) =>
+              setSettings({
+                ...settings,
+                hwdec: checked ? "auto" : "disabled",
+              })
+            }
+            ariaLabel={t("encoding.hwdec")}
+          />
+        </label>
+      </section>
+
+      <section className="flex flex-col gap-6 rounded-2xl border border-border bg-card p-6">
+        <h2 className="flex items-center gap-2 text-base font-medium">
+          <Music size={18} className="text-primary" />
           {t("encoding.audioCodec")}
+        </h2>
+
+        <div className="flex flex-col gap-2">
+          <label className="text-sm text-muted-foreground">{t("encoding.audioCodec")}</label>
+          <Select
+            value={settings.audioCodec}
+            onValueChange={(value) =>
+              setSettings({ ...settings, audioCodec: value })
+            }
+            open={openSelect === "audioCodec"}
+            onOpenChange={(open) => setOpenSelect(open ? "audioCodec" : null)}
+          >
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="opus">Opus</SelectItem>
+              <SelectItem value="aac">AAC</SelectItem>
+              <SelectItem value="raw">RAW</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
-        <div className="card-body">
-          <div className="form-group">
-            <label>{t("encoding.audioCodec")}</label>
-            <select
-              value={settings.audioCodec}
-              onChange={(e) =>
-                setSettings({ ...settings, audioCodec: e.target.value })
-              }
-            >
-              <option value="opus">Opus</option>
-              <option value="aac">AAC</option>
-              <option value="raw">RAW</option>
-            </select>
-          </div>
-        </div>
-      </div>
+      </section>
     </div>
   );
 }

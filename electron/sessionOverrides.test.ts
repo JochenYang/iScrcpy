@@ -216,6 +216,58 @@ console.log("sessionOverrides restart order (shipped path)\n");
   assert(session.enableAudio === false, "buggy path only has audio patch");
 }
 
+// --- W6 regression: stop-recording must merge BEFORE the exit clear ---
+{
+  const store = new Map<string, DeviceSessionOverrides>();
+  const preserve = new Set<string>();
+  const id = "dev-stop-recording";
+
+  // Earlier session toggles left mute + camera overrides in the store
+  beginIntentionalRestart(preserve, store, id, { forceRecord: true });
+  endIntentionalRestart(preserve, id);
+  beginIntentionalRestart(preserve, store, id, { enableAudio: false });
+  endIntentionalRestart(preserve, id);
+  beginIntentionalRestart(preserve, store, id, { forceCamera: true });
+  endIntentionalRestart(preserve, id);
+
+  // Old handler order: clear on process exit first, then merge forceRecord:false.
+  // Locks the bug mechanism — audio/camera overrides are already gone.
+  const clearedFirst = onProcessExitMaybeClearSession(preserve, store, id);
+  const wrongOrder = beginIntentionalRestart(preserve, store, id, {
+    forceRecord: false,
+  });
+  endIntentionalRestart(preserve, id);
+
+  assert(clearedFirst === true, "kill-first clears session before merge");
+  assert(wrongOrder.forceRecord === false, "kill-first still applies forceRecord false");
+  assert(
+    wrongOrder.enableAudio === undefined && wrongOrder.forceCamera === undefined,
+    "kill-first loses enableAudio/forceCamera (documents W6 bug mechanism)"
+  );
+}
+
+// --- W6 regression: correct order keeps audio override on stop-recording ---
+{
+  const store = new Map<string, DeviceSessionOverrides>();
+  const preserve = new Set<string>();
+  const id = "dev-stop-recording-ok";
+
+  beginIntentionalRestart(preserve, store, id, { enableAudio: false });
+  endIntentionalRestart(preserve, id);
+
+  // Shipped order: beginIntentionalRestart (merge) → old process exit → end
+  const session = beginIntentionalRestart(preserve, store, id, {
+    forceRecord: false,
+  });
+  const clearedDuringKill = onProcessExitMaybeClearSession(preserve, store, id);
+  endIntentionalRestart(preserve, id);
+
+  assert(clearedDuringKill === false, "stop-recording restart does not clear session");
+  assert(session.forceRecord === false, "stop-recording sets forceRecord false");
+  assert(session.enableAudio === false, "stop-recording keeps muted audio override");
+  assert(session.forceCamera === undefined, "stop-recording invents no camera override");
+}
+
 // --- clear + reconnect auto-record ---
 {
   const store = new Map<string, DeviceSessionOverrides>();

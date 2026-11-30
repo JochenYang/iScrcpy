@@ -26,6 +26,7 @@ const baseDisplay: ScrcpyDisplaySettings = {
   recordTimeLimit: 0,
   camera: false,
   cameraId: "",
+  cameraFacing: "",
   cameraSize: "1920x1080",
   cameraFps: 30,
   windowBorderless: false,
@@ -161,7 +162,11 @@ console.log("scrcpyArgs tests\n");
     cameraOnly: true,
   });
   assert(argvUsesCameraSource(args), "cameraOnly uses camera source");
-  assertIncludes(args, "--camera-facing=back", "default facing when no cameraId");
+  assertNotIncludes(
+    args,
+    "--camera-facing",
+    "cameraOnly without cameraId/facing emits no --camera-facing"
+  );
   assertNotIncludes(args, "--hwdec", "cameraOnly default emits no hwdec flag");
 
   const cameraOnlyConfigured = buildScrcpyArgs({
@@ -176,6 +181,77 @@ console.log("scrcpyArgs tests\n");
   assertNotIncludes(cameraOnlyConfigured, "--tunnel-forward", "cameraOnly never emits --tunnel-forward");
 }
 
+// 7b. Camera selection: facing values, cameraId precedence (both paths)
+{
+  for (const facing of ["front", "back", "external"] as const) {
+    const cameraOnlyArgs = buildScrcpyArgs({
+      deviceId: "dev1",
+      display: { ...baseDisplay, cameraFacing: facing },
+      encoding: baseEncoding,
+      server: baseServer,
+      cameraOnly: true,
+    });
+    assertIncludes(
+      cameraOnlyArgs,
+      `--camera-facing=${facing}`,
+      `cameraOnly emits --camera-facing=${facing}`
+    );
+
+    const cameraModeArgs = buildScrcpyArgs({
+      deviceId: "dev1",
+      display: { ...baseDisplay, camera: true, cameraFacing: facing },
+      encoding: baseEncoding,
+      server: baseServer,
+    });
+    assertIncludes(
+      cameraModeArgs,
+      `--camera-facing=${facing}`,
+      `camera display path emits --camera-facing=${facing}`
+    );
+  }
+
+  const idWinsCameraOnly = buildScrcpyArgs({
+    deviceId: "dev1",
+    display: { ...baseDisplay, cameraId: "0", cameraFacing: "front" },
+    encoding: baseEncoding,
+    server: baseServer,
+    cameraOnly: true,
+  });
+  assertIncludes(idWinsCameraOnly, "--camera-id", "cameraOnly cameraId emitted");
+  assertNotIncludes(
+    idWinsCameraOnly,
+    "--camera-facing",
+    "cameraOnly cameraId suppresses --camera-facing"
+  );
+
+  const idWinsCameraMode = buildScrcpyArgs({
+    deviceId: "dev1",
+    display: { ...baseDisplay, camera: true, cameraId: "1", cameraFacing: "back" },
+    encoding: baseEncoding,
+    server: baseServer,
+  });
+  assertIncludes(idWinsCameraMode, "--camera-id", "camera display path cameraId emitted");
+  assertNotIncludes(
+    idWinsCameraMode,
+    "--camera-facing",
+    "camera display path cameraId suppresses --camera-facing"
+  );
+
+  // settings.json is untrusted at runtime; an unknown facing must not reach scrcpy
+  const invalidFacing = buildScrcpyArgs({
+    deviceId: "dev1",
+    display: {
+      ...baseDisplay,
+      // @ts-expect-error -- simulates a value the declared union cannot express
+      cameraFacing: "selfie",
+    },
+    encoding: baseEncoding,
+    server: baseServer,
+    cameraOnly: true,
+  });
+  assertNotIncludes(invalidFacing, "--camera-facing", "invalid cameraFacing from settings is dropped");
+}
+
 // 8. Audio off
 {
   const args = buildScrcpyArgs({
@@ -186,6 +262,38 @@ console.log("scrcpyArgs tests\n");
     enableAudio: false,
   });
   assertIncludes(args, "--no-audio", "enableAudio override false");
+}
+
+// 8b. cameraOnly honours enableAudio (global/display setting and per-launch override)
+{
+  const displayOff = buildScrcpyArgs({
+    deviceId: "dev1",
+    display: { ...baseDisplay, enableAudio: false },
+    encoding: baseEncoding,
+    server: baseServer,
+    cameraOnly: true,
+  });
+  assertIncludes(displayOff, "--no-audio", "cameraOnly display.enableAudio false adds --no-audio");
+
+  const overrideOff = buildScrcpyArgs({
+    deviceId: "dev1",
+    display: { ...baseDisplay, enableAudio: true },
+    encoding: baseEncoding,
+    server: baseServer,
+    enableAudio: false,
+    cameraOnly: true,
+  });
+  assertIncludes(overrideOff, "--no-audio", "cameraOnly enableAudio override false adds --no-audio");
+
+  const onArgs = buildScrcpyArgs({
+    deviceId: "dev1",
+    display: { ...baseDisplay, enableAudio: true },
+    encoding: baseEncoding,
+    server: baseServer,
+    enableAudio: true,
+    cameraOnly: true,
+  });
+  assertNotIncludes(onArgs, "--no-audio", "cameraOnly enableAudio true emits no --no-audio");
 }
 
 // 9. bitrateMode must not leak into argv

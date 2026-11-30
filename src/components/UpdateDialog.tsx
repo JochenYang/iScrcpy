@@ -1,13 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  Download,
-  AlertCircle,
-  CheckCircle,
-  X,
-  RefreshCw,
-  ExternalLink,
-} from "lucide-react";
+import { CheckCircle, ExternalLink, X } from "lucide-react";
+import { Button } from "@/components/motion/button/base";
+import { DownloadButton } from "@/components/motion/download-button";
+import { MorphingModal } from "@/components/motion/morphing-modal";
+import { StatusIcon } from "@/components/motion/status-icon";
+import { useSoundSettings } from "@/lib/sound";
 import { electronAPI } from "../utils/electron";
 
 interface UpdateDialogProps {
@@ -25,12 +23,17 @@ interface UpdateInfo {
 
 export default function UpdateDialog({ onClose }: UpdateDialogProps) {
   const { t, i18n } = useTranslation();
+  // A lone action should not stretch edge to edge; pairs split the row evenly.
+  const actionClass = (buttonCount: number) =>
+    buttonCount === 1 ? "ml-auto h-10 min-w-32 flex-none" : "flex-1 h-10";
   const [checking, setChecking] = useState(true);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
-  const [downloading, setDownloading] = useState(false);
-  const [downloadProgress, setDownloadProgress] = useState(0);
   const [downloadPath, setDownloadPath] = useState<string | null>(null);
+  const [installReady, setInstallReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The download button owns its progress fill; the IPC listener feeds it here.
+  const reportProgress = useRef<((progress: number) => void) | null>(null);
+  const soundEnabled = useSoundSettings().enabled;
 
   const getLocalizedReleaseNotes = (releaseNotes?: string | Record<string, string>): string => {
     if (!releaseNotes) return "";
@@ -42,20 +45,32 @@ export default function UpdateDialog({ onClose }: UpdateDialogProps) {
   useEffect(() => {
     checkForUpdates();
 
-    // Listen for download progress
+    // Listen for download progress. The IPC sends 0-100; DownloadButton wants 0-1.
     const handleProgress = (_event: Event, progress: number) => {
-      setDownloadProgress(progress);
+      reportProgress.current?.(progress / 100);
     };
     window.electronAPI.onDownloadProgress?.(handleProgress);
 
     return () => {
+      reportProgress.current = null;
       window.electronAPI.removeDownloadProgressListener?.();
     };
   }, []);
 
+  // Let the button fold into its check before the install action takes its place.
+  useEffect(() => {
+    if (!downloadPath) {
+      setInstallReady(false);
+      return;
+    }
+    const id = setTimeout(() => setInstallReady(true), 1400);
+    return () => clearTimeout(id);
+  }, [downloadPath]);
+
   const checkForUpdates = async () => {
     setChecking(true);
     setError(null);
+    const startedAt = Date.now();
     try {
       const result = await electronAPI.checkForUpdates();
       if (result.success) {
@@ -73,37 +88,49 @@ export default function UpdateDialog({ onClose }: UpdateDialogProps) {
     } catch (err) {
       setError(t("settings.update.checkFailed"));
     } finally {
+      // Keep the spinner visible long enough to register; a sub-100 ms flash reads as
+      // "nothing happened" even though the request did run.
+      const remaining = 600 - (Date.now() - startedAt);
+      if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
       setChecking(false);
     }
   };
 
-  const handleDownload = async () => {
-    if (!updateInfo?.downloadUrl) return;
-
-    setDownloading(true);
-    setDownloadProgress(0);
-    setError(null);
-
-    try {
-      const result = await electronAPI.downloadUpdate(updateInfo.downloadUrl);
-      if (result.success && result.downloadPath) {
-        setDownloadPath(result.downloadPath);
-        setDownloadProgress(100);
-      } else {
-        setError(result.error || t("settings.update.downloadFailed"));
+  const handleDownload = (report: (progress: number) => void) =>
+    new Promise<void>((resolve, reject) => {
+      if (!updateInfo?.downloadUrl) {
+        reject(new Error("No download URL"));
+        return;
       }
-    } catch (err) {
-      setError(t("settings.update.downloadFailed"));
-    } finally {
-      setDownloading(false);
-    }
-  };
+
+      reportProgress.current = report;
+      void (async () => {
+        try {
+          const result = await electronAPI.downloadUpdate(updateInfo.downloadUrl!);
+          if (result.success && result.downloadPath) {
+            setDownloadPath(result.downloadPath);
+            resolve();
+          } else {
+            setError(result.error || t("settings.update.downloadFailed"));
+            reject(new Error("download failed"));
+          }
+        } catch (err) {
+          setError(t("settings.update.downloadFailed"));
+          reject(err);
+        } finally {
+          reportProgress.current = null;
+        }
+      })();
+    });
 
   const handleInstall = async () => {
     if (!downloadPath) return;
 
     try {
-      await electronAPI.installUpdate(downloadPath);
+      const result = await electronAPI.installUpdate(downloadPath);
+      if (!result.success) {
+        setError(result.error || t("settings.update.installFailed"));
+      }
     } catch (err) {
       setError(t("settings.update.installFailed"));
     }
@@ -121,140 +148,137 @@ export default function UpdateDialog({ onClose }: UpdateDialogProps) {
   };
 
   return (
-    <div className="dialog-overlay" onClick={onClose}>
-      <div className="dialog update-dialog" onClick={(e) => e.stopPropagation()}>
-        {/* Header */}
-        <div className="dialog-header">
-          <h2>
-            <RefreshCw size={18} />
+    <MorphingModal
+      viewId="update"
+      onClose={onClose}
+      placement="center"
+      ariaLabel={t("settings.update.title")}
+      labels={{ close: t("common.close") }}
+      className="max-w-md"
+    >
+      <div className="flex flex-col">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-base font-medium text-foreground">
             {t("settings.update.title")}
           </h2>
-          <button className="btn-close" onClick={onClose}>
-            <X size={18} />
+          <button
+            type="button"
+            aria-label={t("common.close")}
+            onClick={onClose}
+            className="inline-flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.06]"
+          >
+            <X size={14} aria-hidden="true" />
           </button>
         </div>
 
-        {/* Content */}
-        <div className="dialog-content">
-          {checking && (
-            <div className="update-loading">
-              <RefreshCw size={32} className="spin" />
-              <span>{t("settings.update.checking")}</span>
-            </div>
-          )}
-
-          {error && !checking && (
-            <div className="update-error">
-              <AlertCircle size={32} />
-              <span>{error}</span>
-              <button
-                className="btn btn-outline btn-small"
+        {checking ? (
+          <div className="flex items-center gap-3 text-sm text-muted-foreground">
+            <StatusIcon status="syncing" size={20} decorative />
+            <span>{t("settings.update.checking")}</span>
+          </div>
+        ) : error ? (
+          <>
+            <p className="text-sm text-destructive">{error}</p>
+            <div className="mt-5 flex gap-2">
+              <Button
+                variant="primary"
+                className={actionClass(1)}
                 onClick={checkForUpdates}
               >
                 {t("settings.update.retry")}
-              </button>
+              </Button>
             </div>
-          )}
+          </>
+        ) : updateInfo?.updateAvailable ? (
+          <>
+            <h2 className="text-xl font-medium tracking-tight text-foreground">
+              v{updateInfo.latestVersion}
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {t("settings.update.currentVersion")} v{updateInfo.currentVersion}
+              {updateInfo.publishedAt
+                ? ` · ${t("settings.update.publishedAt")} ${formatDate(updateInfo.publishedAt)}`
+                : ""}
+            </p>
 
-          {!checking && !error && updateInfo && (
-            <>
-              {updateInfo.updateAvailable ? (
-                <div className="update-available">
-                  <div className="update-icon">
-                    <AlertCircle size={48} className="text-primary" />
-                  </div>
-                  <div className="update-info">
-                    <h3>{t("settings.update.available")}</h3>
-                    <p className="version-info">
-                      {t("settings.update.currentVersion")}:{" "}
-                      <strong>{updateInfo.currentVersion}</strong>
-                      {" → "}
-                      <strong className="text-primary">
-                        {updateInfo.latestVersion}
-                      </strong>
-                    </p>
-                    {updateInfo.publishedAt && (
-                      <p className="publish-date">
-                        {t("settings.update.publishedAt")}:{" "}
-                        {formatDate(updateInfo.publishedAt)}
-                      </p>
-                    )}
-                  </div>
-
-                  {updateInfo.releaseNotes && (
-                    <div className="release-notes">
-                      <h4>{t("settings.update.releaseNotes")}</h4>
-                      <div className="release-notes-content">
-                        {getLocalizedReleaseNotes(updateInfo.releaseNotes)}
-                      </div>
-                    </div>
-                  )}
-
-                  {downloadPath ? (
-                    <div className="download-complete">
-                      <CheckCircle size={32} className="text-success" />
-                      <span>{t("settings.update.downloadComplete")}</span>
-                    </div>
-                  ) : downloading ? (
-                    <div className="download-progress">
-                      <div className="progress-bar">
-                        <div
-                          className="progress-fill"
-                          style={{ width: `${downloadProgress}%` }}
-                        />
-                      </div>
-                      <span>
-                        {t("settings.update.downloading")} ({downloadProgress}%)
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="update-actions">
-                      <button
-                        className="btn btn-primary"
-                        onClick={handleDownload}
-                        disabled={!updateInfo.downloadUrl}
-                      >
-                        <Download size={16} />
-                        {t("settings.update.download")}
-                      </button>
-                      {updateInfo.downloadUrl && (
-                        <button
-                          className="btn btn-outline"
-                          onClick={handleOpenRelease}
-                        >
-                          <ExternalLink size={16} />
-                          {t("settings.update.visitRelease")}
-                        </button>
-                      )}
-                    </div>
-                  )}
+            {updateInfo.releaseNotes ? (
+              <>
+                <hr className="my-4 border-border" />
+                <div className="max-h-48 overflow-y-auto whitespace-pre-wrap text-sm text-muted-foreground">
+                  {getLocalizedReleaseNotes(updateInfo.releaseNotes)}
                 </div>
+              </>
+            ) : null}
+
+            {downloadPath ? (
+              <div className="mt-4 flex items-center gap-2 text-sm text-success">
+                <CheckCircle size={16} aria-hidden="true" />
+                <span>{t("settings.update.downloadComplete")}</span>
+              </div>
+            ) : null}
+
+            <div className="mt-5 flex gap-2">
+              <Button
+                variant="secondary"
+                className={actionClass(2)}
+                onClick={onClose}
+              >
+                {t("settings.update.later")}
+              </Button>
+              {downloadPath && installReady ? (
+                <Button
+                  variant="primary"
+                  className={actionClass(2)}
+                  onClick={handleInstall}
+                >
+                  {t("settings.update.installNow")}
+                </Button>
               ) : (
-                <div className="update-latest">
-                  <CheckCircle size={48} className="text-success" />
-                  <h3>{t("settings.update.latest")}</h3>
-                  <p>
-                    {t("settings.update.currentVersion")}:{" "}
-                    <strong>{updateInfo.currentVersion}</strong>
-                  </p>
-                </div>
+                <DownloadButton
+                  onDownload={handleDownload}
+                  disabled={!updateInfo.downloadUrl}
+                  sound={soundEnabled}
+                  labels={{
+                    download: t("settings.update.downloadAction"),
+                    downloading: t("settings.update.downloadingAction"),
+                    downloaded: t("settings.update.downloaded"),
+                    progress: t("settings.update.downloadProgress"),
+                  }}
+                />
               )}
-            </>
-          )}
-        </div>
+            </div>
 
-        {/* Footer */}
-        {downloadPath && (
-          <div className="dialog-footer">
-            <button className="btn btn-primary" onClick={handleInstall}>
-              {t("settings.update.installNow")}
-            </button>
-            <button className="btn btn-outline" onClick={onClose}>
-              {t("common.later")}
-            </button>
-          </div>
-        )}
+            {updateInfo.downloadUrl ? (
+              <button
+                type="button"
+                onClick={handleOpenRelease}
+                className="mt-3 inline-flex items-center justify-center gap-1.5 rounded-full py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <ExternalLink size={12} aria-hidden="true" />
+                {t("settings.update.visitRelease")}
+              </button>
+            ) : null}
+          </>
+        ) : updateInfo ? (
+          <>
+            <h2 className="text-xl font-medium tracking-tight text-foreground">
+              {t("settings.update.latest")}
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {t("settings.update.currentVersion")} v{updateInfo.currentVersion}
+            </p>
+            <div className="mt-5 flex gap-2">
+              <Button
+                variant="primary"
+                className={actionClass(1)}
+                onClick={onClose}
+              >
+                {t("settings.update.gotIt")}
+              </Button>
+            </div>
+          </>
+        ) : null}
       </div>
-    </div>
+    </MorphingModal>
   );
 }

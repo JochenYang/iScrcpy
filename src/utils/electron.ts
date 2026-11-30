@@ -1,4 +1,4 @@
-import type { ElectronAPI } from "../types/electron";
+import type { ElectronAPI, DeviceInfo } from "../types/electron";
 
 // Electron API bridge
 export const electronAPI: ElectronAPI = {
@@ -54,7 +54,7 @@ export const electronAPI: ElectronAPI = {
   removeCameraExitListener: () => window.electronAPI.removeCameraExitListener(),
 
   // Device change listeners
-  onDeviceChange: (callback: (event: any, data: { type: string; device: any }) => void) =>
+  onDeviceChange: (callback: (event: any, data: { type: "add" | "change" | "remove"; device: DeviceInfo }) => void) =>
     window.electronAPI.onDeviceChange(callback),
   removeDeviceChangeListener: () =>
     window.electronAPI.removeDeviceChangeListener(),

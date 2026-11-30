@@ -10,23 +10,44 @@
     "settings": "Günlükler",
     "about": "Hakkında",
     "expand": "Genişlet",
-    "collapse": "Daralt"
+    "collapse": "Daralt",
+    "navLabel": "Ana gezinme"
+  },
+  "titlebar": {
+    "minimize": "Küçült",
+    "maximize": "Büyüt",
+    "close": "Kapat",
+    "theme": "Temayı değiştir",
+    "sounds": "Arayüz sesleri"
   },
   "devices": {
     "title": "Cihaz Listesi",
     "refresh": "Yenile",
+    "refreshButton": {
+      "refreshing": "Yenileniyor",
+      "updated": "Yenilendi"
+    },
     "connectAll": "Tümünü Bağla",
     "usbDevices": "USB Cihazlar",
     "wifiDevices": "WiFi Cihazlar",
     "addWifiDevice": "WiFi Cihazı Ekle",
     "connect": "Yansıtmayı Başlat",
     "disconnect": "Yansıtmayı Durdur",
-    "connecting": "Yansıtılıyor",
-    "connected": "Bağlandı",
-    "disconnected": "Çevrimdışı",
+    "status": {
+      "mirroring": "Yansıtılıyor",
+      "connecting": "Bağlanıyor",
+      "device": "Bağlandı",
+      "unauthorized": "Yetkisiz",
+      "offline": "Çevrimdışı",
+      "starting": "Başlatılıyor..."
+    },
     "enableWifi": "WiFi'yi Etkinleştir",
     "record": "Kaydet",
     "audio": "Ses",
+    "muteToggle": {
+      "mute": "Sesi kapat",
+      "unmute": "Sesi aç"
+    },
     "camera": "Kamera",
     "detectingDevices": "Cihazlar algılanıyor...",
     "fileManager": {
@@ -51,9 +72,12 @@
       "deleteSuccess": "Silindi",
       "deleteFailed": "Silme başarısız",
       "deleteConfirm": "{{name}} silmek istediğinizden emin misiniz?",
+      "confirmDelete": "Silmeyi onayla",
+      "deleting": "Siliniyor...",
       "createFolderSuccess": "Klasör başarıyla oluşturuldu",
       "createFolderFailed": "Klasör oluşturulamadı",
-      "enterFolderName": "Klasör adı girin"
+      "enterFolderName": "Klasör adı girin",
+      "createFolderDesc": "Geçerli dizinde oluşturulacak yeni klasörü adlandırın."
     },
     "installApk": {
       "title": "APK Kur",
@@ -135,6 +159,17 @@
     "cameraDesc": "Ekran yerine kamerayı yansıt",
     "cameraSize": "Kamera Çözünürlüğü",
     "cameraFps": "Kamera Kare Hızı",
+    "cameraFacing": "Kamera Yönü",
+    "cameraFacingAuto": "Otomatik (ilk kamera)",
+    "cameraFacingFront": "Ön",
+    "cameraFacingBack": "Arka",
+    "cameraFacingExternal": "Harici",
+    "videoSection": "Video ve Ses",
+    "windowBehavior": "Pencere Davranışı",
+    "commandPreview": "Komut Önizlemesi",
+    "copy": "Kopyala",
+    "copied": "Kopyalandı",
+    "browse": "Gözat",
     "save": "Ayarları Kaydet",
     "saved": "Ayarlar kaydedildi"
   },
@@ -178,6 +213,9 @@
     "forward": "İleri Tünel",
     "cleanup": "Otomatik Temizleme",
     "cleanupDesc": "Bağlantı kesildiğinde sunucuyu otomatik olarak temizle",
+    "binaries": "Scrcpy / ADB",
+    "browse": "Gözat",
+    "defaultPath": "{{path}} (varsayılan)",
     "save": "Ayarları Kaydet",
     "saved": "Ayarlar kaydedildi"
   },
@@ -193,7 +231,8 @@
     "github": "GitHub Deposu",
     "documentation": "Dokümantasyon",
     "openLogsFolder": "Günlük Klasörünü Aç",
-    "description": "Scrcpy tabanlı Android ekran yansıtma aracı"
+    "description": "Scrcpy tabanlı Android ekran yansıtma aracı",
+    "versionBy": "v{{version}} · Jochen"
   },
   "statusBar": {
     "language": "Dil"
@@ -226,7 +265,7 @@
     "shortcutFailed": "Kısayol oluşturulamadı",
     "saved": "Ayarlar kaydedildi",
     "update": {
-      "title": "Güncellemeleri Kontrol Et",
+      "title": "Yazılım Güncellemesi",
       "checkNow": "Şimdi Kontrol Et",
       "checking": "Güncellemeler kontrol ediliyor...",
       "checkFailed": "Güncellemeler kontrol edilemedi",
@@ -238,17 +277,22 @@
       "releaseNotes": "Sürüm Notları",
       "download": "Güncellemeyi İndir",
       "downloading": "İndiriliyor...",
+      "downloadAction": "İndir",
+      "downloadingAction": "İndiriliyor…",
       "downloadFailed": "İndirme başarısız",
       "downloadComplete": "İndirme tamamlandı",
+      "downloaded": "İndirildi",
+      "downloadProgress": "İndirme ilerlemesi",
       "visitRelease": "Sürüm Sayfasını Ziyaret Et",
       "installNow": "Şimdi Kur",
       "later": "Sonra",
-      "latest": "En son sürümü kullanıyorsunuz",
+      "latest": "Güncel sürümü kullanıyorsunuz",
+      "gotIt": "Anladım",
       "autoCheck": "Otomatik güncelleme kontrolü",
       "autoCheckDesc": "Uygulama başlatıldığında otomatik olarak güncellemeleri kontrol et"
     },
     "closeConfirm": {
-      "title": "iScrcpy Kapat",
+      "title": "iScrcpy kapatılsın mı?",
       "message": "iScrcpy'yi nasıl kapatmak istersiniz?",
       "detail": "Tepsiye küçült, iScrcpy'nin arka planda çalışmaya devam etmesini sağlar.\nKapat tamamen uygulamayı sonlandırır.",
       "minimizeToTray": "Tepsiye Küçült",
@@ -267,6 +311,11 @@
     "edit": "Düzenle",
     "close": "Kapat",
     "custom": "Özel"
+  },
+  "toast": {
+    "dismiss": "Bildirimi kapat",
+    "region": "Bildirimler",
+    "more": "{count} tane daha"
   },
   "tray": {
     "showWindow": "Pencereyi göster",

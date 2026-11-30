@@ -1,6 +1,6 @@
 import { app, BrowserWindow, ipcMain, shell, dialog, net, Tray, Menu, globalShortcut, nativeImage, type NativeImage } from "electron";
 import path from "path";
-import { spawn, exec, execSync, ChildProcess } from "child_process";
+import { spawn, execFile, execFileSync, ChildProcess } from "child_process";
 import { existsSync, lstatSync, readFileSync, writeFileSync, statSync, mkdirSync, unlinkSync, renameSync, readdirSync, createWriteStream } from "fs";
 import { logger } from "./logger";
 import { Adb } from "@devicefarmer/adbkit";
@@ -15,14 +15,17 @@ import {
   onProcessExitMaybeClearSession,
   type DeviceSessionOverrides,
 } from "./sessionOverrides";
+import type { DeviceInfo, DeviceStatus } from "../src/types/electron";
 
 // Constants for timeout values
 const PROCESS_CHECK_INTERVAL = 2000;
 const REPAIR_STRATEGY_TIMEOUT = 10000;
 const GRACEFUL_SHUTDOWN_WAIT = 800;
 const FORCE_KILL_WAIT = 500;
-const CLEANUP_TIMEOUT = 500;
 const FORCE_KILL_DELAY = 300;
+// Device tracker restart backoff: 2000 * 2^n, capped at TRACKER_MAX_RESTARTS attempts
+const TRACKER_RESTART_BASE_DELAY = 2000;
+const TRACKER_MAX_RESTARTS = 5;
 const SETTINGS_SAVE_DEBOUNCE = 500; // Debounce delay for settings save
 
 // Device polling configuration
@@ -112,12 +115,12 @@ function startAdbServer(): Promise<void> {
   return new Promise((resolve) => {
     const adbPath = getAdbPath();
     const tryStart = () => {
-      exec(`"${adbPath}" start-server`, { encoding: "utf8", timeout: 10000 }, (error, _stdout, _stderr) => {
+      execFile(adbPath, ["start-server"], { encoding: "utf8", timeout: 10000 }, (error, _stdout, _stderr) => {
         if (error) {
           logger.warn("ADB start failed:", error.message);
           // Retry once more
           setTimeout(() => {
-            exec(`"${adbPath}" start-server`, { encoding: "utf8", timeout: 10000 }, (retryError, _retryStdout, _retryStderr) => {
+            execFile(adbPath, ["start-server"], { encoding: "utf8", timeout: 10000 }, (retryError, _retryStdout, _retryStderr) => {
               if (retryError) {
                 logger.warn("ADB retry start failed:", retryError.message);
                 // Even if retry fails, resolve to continue - tracker will handle ADB not ready
@@ -194,18 +197,23 @@ function getEncodersFromDevice(
   codec: string
 ): Promise<{ success: boolean; encoders?: EncoderInfo[]; error?: string }> {
   return new Promise((resolve) => {
+    const allowedCodecs = ["h264", "h265", "av1", "vp8", "vp9"];
+    if (!allowedCodecs.includes(codec)) {
+      resolve({ success: false, error: `Unsupported codec: ${codec}` });
+      return;
+    }
+
     // Use scrcpy --list-encoders to get available encoders for the specified codec
-    const scrcpyPath = SCRCPY_PATH;
+    const scrcpyPath = getScrcpyPath();
     const args = [
       `--video-codec=${codec}`,
       "--list-encoders",
       `--serial=${deviceId}`
     ];
-    const cmd = `"${scrcpyPath}" ${args.join(" ")}`;
 
     logger.debug(`Fetching encoders for device ${deviceId} with codec ${codec}`);
 
-    exec(cmd,
+    execFile(scrcpyPath, args,
       { encoding: "utf8", timeout: 20000 },
       (error, stdout, stderr) => {
         if (error) {
@@ -325,6 +333,7 @@ interface DisplaySettings {
   recordTimeLimit: number; // 0 = unlimited
   camera: boolean;
   cameraId: string;
+  cameraFacing?: "" | "front" | "back" | "external"; // Empty = let scrcpy pick the first camera
   cameraSize: string;
   cameraFps: number;
   windowBorderless: boolean;
@@ -368,18 +377,10 @@ interface Settings {
   pendingInstallerPath: string | null; // Pending installer to delete on next startup
 }
 
-interface DeviceInfo {
-  id: string;
-  name: string;
-  type: "usb" | "wifi";
-  status: string;
-}
-
 // State
 let mainWindow: BrowserWindow | null = null;
 const deviceProcesses = new Map<string, { pid: number; proc: any }>();
 const cameraProcesses = new Map<string, { pid: number; proc: any }>();
-const connectedDevices = new Set<string>();
 const connectedDevicesInfo = new Map<string, { name: string }>();
 // Track devices that have been notified to frontend to prevent duplicate notifications
 const notifiedDevices = new Set<string>();
@@ -388,9 +389,15 @@ const deviceSessionOverrides = new Map<string, DeviceSessionOverrides>();
 /** While set, process-exit handlers must not clear deviceSessionOverrides (intentional restart). */
 const preserveSessionOnExit = new Set<string>();
 let isQuittingForUpdate = false;
-let isCleaningUp = false;  // Prevent double cleanup
+/** In-flight cleanup; concurrent callers (quit paths racing each other) await the same promise. */
+let cleanupPromise: Promise<void> | null = null;
 let adbClient: any = null;
 let deviceTracker: any = null;
+// Tracker restart guard: one init at a time, bounded exponential backoff.
+let trackerInitInFlight = false;
+let trackerRestartTimer: NodeJS.Timeout | null = null;
+let trackerRestartCount = 0;
+let trackerStopped = false;
 
 // Unified process termination — only place that may call platform taskkill/pkill.
 async function terminateProcess(pid: number, proc?: ChildProcess): Promise<boolean> {
@@ -431,7 +438,7 @@ async function terminateProcess(pid: number, proc?: ChildProcess): Promise<boole
       // Try graceful termination first without /F (force)
       try {
         await new Promise<void>((resolve, reject) => {
-          exec(`taskkill /PID ${pid} /T`, { encoding: "utf8" }, (err) => {
+          execFile("taskkill", ["/PID", String(pid), "/T"], { encoding: "utf8", timeout: 5000 }, (err) => {
             if (err) reject(err);
             else resolve();
           });
@@ -446,7 +453,7 @@ async function terminateProcess(pid: number, proc?: ChildProcess): Promise<boole
       }
       try {
         await new Promise<void>((resolve) => {
-          exec(`taskkill /PID ${pid} /F /T`, { encoding: "utf8" }, () => resolve());
+          execFile("taskkill", ["/PID", String(pid), "/F", "/T"], { encoding: "utf8", timeout: 5000 }, () => resolve());
         });
         logger.debug(`Force killed PID ${pid}`);
       } catch (e: unknown) {
@@ -463,7 +470,7 @@ async function terminateProcess(pid: number, proc?: ChildProcess): Promise<boole
         }
         logger.debug(`Signals sent to PID ${pid}`);
       } catch {
-        exec(`pkill -9 -P ${pid}`, () => {});
+        execFile("pkill", ["-9", "-P", String(pid)], () => {});
         logger.debug(`pkill fallback used for PID ${pid}`);
       }
     }
@@ -511,7 +518,7 @@ function isProcessRunning(pid: number): boolean {
   
   try {
     if (process.platform === "win32") {
-      const result = execSync(`tasklist /FI "PID eq ${pid}" /FO CSV`, { encoding: "utf8" });
+      const result = execFileSync("tasklist", ["/FI", `PID eq ${pid}`, "/FO", "CSV"], { encoding: "utf8" });
       return result.includes(String(pid));
     } else {
       // macOS/Linux: use kill -0 to check if process exists (doesn't actually send signal)
@@ -529,49 +536,52 @@ function isProcessRunning(pid: number): boolean {
 
 // Clean up all device-related subprocesses
 function cleanupAllProcesses(): Promise<void> {
-  return new Promise((resolve) => {
-    if (TEST_MODE) {
-      logger.info("Test mode: skipping process cleanup");
-      return resolve();
-    }
+  if (TEST_MODE) {
+    logger.info("Test mode: skipping process cleanup");
+    return Promise.resolve();
+  }
 
-    if (isCleaningUp) {
-      logger.info("Cleanup already in progress, skipping");
-      return resolve();
-    }
+  // A second quit path racing the first must wait for the real termination, not
+  // resolve early — otherwise app.exit(0) can kill the loop before taskkill /F runs.
+  if (cleanupPromise) {
+    logger.info("Cleanup already in progress, awaiting it");
+    return cleanupPromise;
+  }
 
-    isCleaningUp = true;
-    logger.info("Cleaning up all processes before update...");
-
+  logger.info("Cleaning up all processes before update...");
+  cleanupPromise = new Promise<void>((resolve) => {
     // Clear all tracked intervals first
     clearAllIntervals();
 
-    // 1. Clean up all scrcpy processes using unified function
+    // 1+2. Terminate all scrcpy / camera processes and wait for real completion
+    const terminationTasks: Promise<void>[] = [];
     deviceProcesses.forEach((procData, deviceId) => {
-      terminateProcess(procData.pid, procData.proc)
-        .then(() => logger.info(`Killed scrcpy process for ${deviceId} (PID: ${procData.pid})`))
-        .catch((e: unknown) => {
-          const errorMessage = e instanceof Error ? e.message : String(e);
-          logger.warn(`Failed to kill scrcpy for ${deviceId}`, errorMessage);
-        });
+      terminationTasks.push(
+        terminateProcess(procData.pid, procData.proc)
+          .then(() => logger.info(`Killed scrcpy process for ${deviceId} (PID: ${procData.pid})`))
+          .catch((e: unknown) => {
+            const errorMessage = e instanceof Error ? e.message : String(e);
+            logger.warn(`Failed to kill scrcpy for ${deviceId}`, errorMessage);
+          })
+      );
     });
-
-    // 2. Clean up all camera processes using unified function
     cameraProcesses.forEach((procData, deviceId) => {
-      terminateProcess(procData.pid, procData.proc)
-        .then(() => logger.info(`Killed camera process for ${deviceId} (PID: ${procData.pid})`))
-        .catch((e: unknown) => {
-          const errorMessage = e instanceof Error ? e.message : String(e);
-          logger.warn(`Failed to kill camera for ${deviceId}`, errorMessage);
-        });
+      terminationTasks.push(
+        terminateProcess(procData.pid, procData.proc)
+          .then(() => logger.info(`Killed camera process for ${deviceId} (PID: ${procData.pid})`))
+          .catch((e: unknown) => {
+            const errorMessage = e instanceof Error ? e.message : String(e);
+            logger.warn(`Failed to kill camera for ${deviceId}`, errorMessage);
+          })
+      );
     });
 
     // 3. Clean up ADB server processes
     try {
       if (process.platform === "win32") {
-        exec(`taskkill /F /IM adb.exe`, () => {});
+        execFile("taskkill", ["/F", "/IM", "adb.exe"], () => {});
       } else {
-        exec(`pkill -9 adb`, () => {});
+        execFile("pkill", ["-9", "adb"], () => {});
       }
       logger.info("Attempted to kill ADB server processes");
     } catch (e: unknown) {
@@ -579,32 +589,23 @@ function cleanupAllProcesses(): Promise<void> {
       logger.warn("Failed to kill ADB processes", errorMessage);
     }
 
-    // Stop device tracker
-    if (deviceTracker) {
-      try {
-        deviceTracker.end();
-        deviceTracker = null;
-        logger.info("Device tracker stopped");
-      } catch (e: unknown) {
-        const errorMessage = e instanceof Error ? e.message : String(e);
-        logger.warn("Failed to stop device tracker:", errorMessage);
-      }
-    }
+    // Stop device tracker (also disables restart scheduling)
+    stopDeviceTracker();
 
     // 4. Clear all storage
     deviceProcesses.clear();
     cameraProcesses.clear();
-    connectedDevices.clear();
     connectedDevicesInfo.clear();
 
-    logger.info("All processes cleaned up");
-
-    // Wait to ensure processes are fully terminated
-    setTimeout(() => {
-      isCleaningUp = false;
+    Promise.all(terminationTasks).then(() => {
+      logger.info("All processes cleaned up");
       resolve();
-    }, CLEANUP_TIMEOUT);
+    });
+  }).finally(() => {
+    cleanupPromise = null;
   });
+
+  return cleanupPromise;
 }
 
 // Cleanup old installer file from previous update
@@ -645,65 +646,148 @@ function cleanupOldInstaller(): void {
   tryDelete();
 }
 
-/**
- * Notify frontend about device connection status change
- * @param deviceId - Device ID
- * @param deviceName - Device display name
- * @param deviceType - Device type: "usb" or "wifi"
- */
-function notifyDeviceConnected(
-  deviceId: string,
-  deviceName: string,
-  deviceType: "usb" | "wifi"
-): void {
-  if (mainWindow) {
-    mainWindow.webContents.send("device-change", {
-      type: "add",
-      device: {
-        id: deviceId,
-        name: deviceName,
-        type: deviceType,
-        status: deviceType === "wifi" ? "connected" : "device",
-      },
-    });
+/** Normalize an ADB state column value into the closed DeviceStatus union. */
+function normalizeAdbStatus(adbState: string): DeviceStatus {
+  if (adbState === "device" || adbState === "unauthorized" || adbState === "recovery") {
+    return adbState;
   }
+  return "offline";
+}
+
+/**
+ * Notify frontend about a device state change (tracker add/change/remove and recovery).
+ * Device type is derived from the id (":" means WiFi); status is the raw ADB state.
+ */
+function sendDeviceChange(
+  type: "add" | "change" | "remove",
+  device: { id: string; adbState: string; name?: string }
+): void {
+  if (!mainWindow) {
+    return;
+  }
+
+  // Remember a name reported by ADB the first time we see the device
+  if (type === "add" && !connectedDevicesInfo.has(device.id) && device.name) {
+    connectedDevicesInfo.set(device.id, { name: device.name });
+  }
+
+  const payload: DeviceInfo = {
+    id: device.id,
+    name: connectedDevicesInfo.get(device.id)?.name || device.id,
+    type: device.id.includes(":") ? "wifi" : "usb",
+    status: type === "remove" ? "offline" : normalizeAdbStatus(device.adbState),
+  };
+
+  mainWindow.webContents.send("device-change", { type, device: payload });
+}
+
+// Dispose the current tracker without letting its `end` handler schedule a restart
+function disposeDeviceTracker(): void {
+  const tracker = deviceTracker;
+  deviceTracker = null;
+  if (!tracker) {
+    return;
+  }
+  try {
+    tracker.removeAllListeners?.();
+    tracker.end();
+    logger.info("Device tracker stopped");
+  } catch (e: unknown) {
+    const errorMessage = e instanceof Error ? e.message : String(e);
+    logger.warn("Failed to stop device tracker:", errorMessage);
+  }
+}
+
+// Schedule a bounded exponential-backoff tracker restart
+function scheduleTrackerRestart(): void {
+  if (TEST_MODE || trackerStopped || trackerRestartTimer) {
+    return;
+  }
+  if (trackerRestartCount >= TRACKER_MAX_RESTARTS) {
+    logger.error(`Device tracker restart limit reached (${TRACKER_MAX_RESTARTS}); giving up`);
+    return;
+  }
+
+  const delay = TRACKER_RESTART_BASE_DELAY * Math.pow(2, trackerRestartCount);
+  trackerRestartCount++;
+  logger.warn(
+    `Scheduling device tracker restart in ${delay}ms (attempt ${trackerRestartCount}/${TRACKER_MAX_RESTARTS})`
+  );
+  trackerRestartTimer = setTimeout(() => {
+    trackerRestartTimer = null;
+    if (trackerStopped) {
+      return;
+    }
+    if (trackerInitInFlight) {
+      // Another init is running; keep the restart queued instead of dropping it
+      scheduleTrackerRestart();
+      return;
+    }
+    void initDeviceTracker();
+  }, delay);
 }
 
 // Initialize device tracker for real-time device monitoring
 async function initDeviceTracker(): Promise<void> {
+  if (TEST_MODE) {
+    logger.info("Test mode: skipping device tracker initialization");
+    return;
+  }
+  if (trackerStopped) {
+    logger.debug("Device tracker stopped; skipping initialization");
+    return;
+  }
+  if (trackerInitInFlight) {
+    logger.debug("Device tracker init already in flight, skipping");
+    return;
+  }
+
+  trackerInitInFlight = true;
   try {
-    if (TEST_MODE) {
-      logger.info("Test mode: skipping device tracker initialization");
-      return;
-    }
+    // Never stack trackers: end the previous one (and silence its end handler)
+    disposeDeviceTracker();
 
     const adbPath = getAdbPath();
     adbClient = Adb.createClient({ bin: adbPath });
     const tracker = await adbClient.trackDevices();
-    deviceTracker = tracker;
 
-    deviceTracker.on("add", (device: any) => {
-      logger.info(`Device connected: ${device.id} (${device.type})`);
-      if (mainWindow) {
-        // Format device data with proper status for frontend
-        const isWifi = device.id.includes(":");
-        const deviceName = connectedDevicesInfo.get(device.id)?.name || device.id;
-        mainWindow.webContents.send("device-change", {
-          type: "add",
-          device: {
-            id: device.id,
-            name: deviceName,
-            type: device.type || (isWifi ? "wifi" : "usb"),
-            status: isWifi ? "connected" : "device",
-          },
-        });
+    if (trackerStopped) {
+      // Cleanup ran while we were connecting — do not register a new tracker
+      try {
+        tracker.removeAllListeners?.();
+        tracker.end();
+      } catch {
+        // ignore
       }
+      return;
+    }
+
+    deviceTracker = tracker;
+    if (trackerRestartTimer) {
+      // Successful init supersedes any pending restart
+      clearTimeout(trackerRestartTimer);
+      trackerRestartTimer = null;
+    }
+
+    // Only a successful device-list read proves the tracker is healthy. Resetting the
+    // backoff counter on connect alone would let "connect-then-immediately-drop"
+    // loops retry forever at the base delay instead of backing off.
+    tracker.on("changeSet", () => {
+      trackerRestartCount = 0;
     });
 
-    deviceTracker.on("remove", (device: any) => {
+    tracker.on("add", (device: any) => {
+      logger.info(`Device connected: ${device.id} (${device.type})`);
+      sendDeviceChange("add", { id: device.id, adbState: device.type, name: device.name });
+    });
+
+    tracker.on("change", (device: any) => {
+      logger.info(`Device state changed: ${device.id} (${device.type})`);
+      sendDeviceChange("change", { id: device.id, adbState: device.type, name: device.name });
+    });
+
+    tracker.on("remove", (device: any) => {
       logger.info(`Device disconnected: ${device.id} (${device.type})`);
-      // Update connectedDevices and persistent state
-      connectedDevices.delete(device.id);
       connectedDevicesInfo.delete(device.id);
       // Remove from notifiedDevices to allow re-notification on reconnect
       notifiedDevices.delete(device.id);
@@ -712,28 +796,29 @@ async function initDeviceTracker(): Promise<void> {
         const errorMessage = e instanceof Error ? e.message : String(e);
         logger.warn(`Failed to update connection state for ${device.id}:`, errorMessage);
       });
-      if (mainWindow) {
-        // Format device data with proper status for frontend
-        const isWifi = device.id.includes(":");
-        mainWindow.webContents.send("device-change", {
-          type: "remove",
-          device: {
-            id: device.id,
-            name: device.id,
-            type: device.type || (isWifi ? "wifi" : "usb"),
-            status: "offline",
-          },
-        });
-      }
+      sendDeviceChange("remove", { id: device.id, adbState: "offline" });
     });
 
-    deviceTracker.on("error", (err: any) => {
+    tracker.on("error", (err: unknown) => {
       logger.error("Device tracker error:", err);
-      // Attempt to restart tracker after error
-      setTimeout(() => {
-        logger.info("Attempting to restart device tracker...");
-        initDeviceTracker();
-      }, 2000);
+      if (deviceTracker === tracker) {
+        deviceTracker = null;
+      }
+      try {
+        tracker.removeAllListeners?.();
+        tracker.end();
+      } catch {
+        // ignore
+      }
+      scheduleTrackerRestart();
+    });
+
+    tracker.on("end", () => {
+      logger.warn("Device tracker ended unexpectedly");
+      if (deviceTracker === tracker) {
+        deviceTracker = null;
+      }
+      scheduleTrackerRestart();
     });
 
     logger.info("Device tracker initialized");
@@ -743,11 +828,9 @@ async function initDeviceTracker(): Promise<void> {
   } catch (e: unknown) {
     const errorMessage = e instanceof Error ? e.message : String(e);
     logger.warn("Failed to init device tracker:", errorMessage);
-    // Retry after delay
-    setTimeout(() => {
-      logger.info("Retrying device tracker initialization...");
-      initDeviceTracker();
-    }, 2000);
+    scheduleTrackerRestart();
+  } finally {
+    trackerInitInFlight = false;
   }
 }
 
@@ -761,8 +844,9 @@ function syncConnectedDevicesAfterTrackerReady(): void {
   }
 
   // Get all devices from ADB to sync current state
-  exec(
-    `"${getAdbPath()}" devices -l`,
+  execFile(
+    getAdbPath(),
+    ["devices", "-l"],
     { encoding: "utf8" },
     (error, stdout) => {
       if (error || !stdout) {
@@ -777,19 +861,12 @@ function syncConnectedDevicesAfterTrackerReady(): void {
         const parts = line.split(/\s+/);
         if (parts.length >= 2) {
           const deviceId = parts[0];
-          const status = parts[1];
+          const adbState = parts[1];
 
-          // Only sync devices that are actually connected and NOT already notified
+          // Only sync devices that are actually ready and NOT already notified
           // This ensures we only notify frontend when there's an actual state change
-          if (
-            (status === "device" || status === "authorized") &&
-            !notifiedDevices.has(deviceId)
-          ) {
-            const isWifi = deviceId.includes(":");
-            const deviceType = isWifi ? "wifi" : "usb";
-            const deviceName = connectedDevicesInfo.get(deviceId)?.name || deviceId;
-
-            notifyDeviceConnected(deviceId, deviceName, deviceType);
+          if (normalizeAdbStatus(adbState) === "device" && !notifiedDevices.has(deviceId)) {
+            sendDeviceChange("add", { id: deviceId, adbState });
             notifiedDevices.add(deviceId);
             syncedCount++;
           }
@@ -803,16 +880,13 @@ function syncConnectedDevicesAfterTrackerReady(): void {
 
 // Stop device tracker
 function stopDeviceTracker(): void {
-  try {
-    if (deviceTracker) {
-      deviceTracker.end();
-      deviceTracker = null;
-      logger.info("Device tracker stopped");
-    }
-  } catch (e: unknown) {
-    const errorMessage = e instanceof Error ? e.message : String(e);
-    logger.warn("Failed to stop device tracker:", errorMessage);
+  trackerStopped = true;
+  trackerRestartCount = 0;
+  if (trackerRestartTimer) {
+    clearTimeout(trackerRestartTimer);
+    trackerRestartTimer = null;
   }
+  disposeDeviceTracker();
 }
 
 // Default settings
@@ -837,6 +911,7 @@ const settings: Settings = {
     recordTimeLimit: 0, // 0 = unlimited
     camera: false,
     cameraId: "",
+    cameraFacing: "",
     cameraSize: "1920x1080",
     cameraFps: 30,
     windowBorderless: false,
@@ -893,15 +968,12 @@ function loadSettings(): void {
       }
       if (saved.deviceHistory && Array.isArray(saved.deviceHistory)) {
         settings.deviceHistory = saved.deviceHistory;
-        // Restore connected devices from persisted state
-        connectedDevices.clear();
+        // Restore known device names from persisted history
         for (const device of settings.deviceHistory) {
           if (device.isConnected) {
-            connectedDevices.add(device.id);
             connectedDevicesInfo.set(device.id, { name: device.name });
           }
         }
-        logger.info(`Restored ${connectedDevices.size} connected devices from history`);
       }
       // Load pending installer path for cleanup
       if (saved.pendingInstallerPath !== undefined) {
@@ -921,33 +993,94 @@ function parseDeviceList(output: string): DeviceInfo[] {
 
   for (let i = 1; i < lines.length; i++) {
     const line = lines[i].trim();
-    if (!line) continue;
+    if (!line || line.startsWith("*") || line.startsWith("List of devices")) continue;
 
     const parts = line.split(/\s+/);
     if (parts.length >= 2) {
       const id = parts[0];
-      const status = parts[1];
+      const adbState = parts[1];
 
-      if (status === "device" || status === "unauthorized") {
-        const type = id.includes(":") ? "wifi" : "usb";
-        // Try to get device name from connectedDevicesInfo first, then from model field
-        const deviceInfo = connectedDevicesInfo.get(id);
-        const modelMatch = line.match(/model:(\S+)/);
-        const name = deviceInfo?.name || modelMatch?.[1] || parts[2] || "Unknown Device";
+      // Ignore malformed entries (e.g. "????????????  no permissions")
+      if (!/^[A-Za-z0-9._:-]+$/.test(id)) continue;
 
-        devices.push({
-          id,
-          name,
-          type,
-          // Only show as "connected" if ADB reports "device" AND device is in connectedDevices
-          // This prevents stale "connected" status when device actually disconnected
-          status: connectedDevices.has(id) && status === "device" ? "connected" : status,
-        });
-      }
+      const type = id.includes(":") ? "wifi" : "usb";
+      // Try to get device name from connectedDevicesInfo first, then from model field
+      const deviceInfo = connectedDevicesInfo.get(id);
+      const modelMatch = line.match(/model:(\S+)/);
+      const name = deviceInfo?.name || modelMatch?.[1] || parts[2] || "Unknown Device";
+
+      // Report every ADB state (offline included) so the UI can show devices
+      // that are still attached but not ready.
+      devices.push({
+        id,
+        name,
+        type,
+        status: normalizeAdbStatus(adbState),
+      });
     }
   }
 
   return devices;
+}
+
+/**
+ * On startup, replay persisted device history through the current ADB state.
+ * Devices still listed get their real status; others are shown offline.
+ * Only ADB-ready devices are marked notified (tracker sync de-duplication).
+ */
+function restoreDeviceStatesFromHistory(): Promise<void> {
+  return new Promise((resolve) => {
+    if (!mainWindow) {
+      resolve();
+      return;
+    }
+
+    const history = settings.deviceHistory.filter((device) => device.isConnected);
+    if (history.length === 0) {
+      resolve();
+      return;
+    }
+
+    for (const device of history) {
+      connectedDevicesInfo.set(device.id, { name: device.name });
+    }
+
+    if (TEST_MODE) {
+      for (const device of history) {
+        sendDeviceChange("add", { id: device.id, adbState: "device", name: device.name });
+      }
+      resolve();
+      return;
+    }
+
+    execFile(
+      getAdbPath(),
+      ["devices", "-l"],
+      { encoding: "utf8", timeout: 5000 },
+      (error, stdout) => {
+        if (!mainWindow) {
+          resolve();
+          return;
+        }
+
+        const statusById = new Map<string, DeviceStatus>();
+        if (!error && stdout) {
+          for (const device of parseDeviceList(stdout)) {
+            statusById.set(device.id, device.status);
+          }
+        }
+
+        for (const device of history) {
+          const status = statusById.get(device.id) ?? "offline";
+          sendDeviceChange("add", { id: device.id, adbState: status, name: device.name });
+          if (status === "device") {
+            notifiedDevices.add(device.id);
+          }
+        }
+        resolve();
+      }
+    );
+  });
 }
 
 // Get scrcpy version
@@ -961,8 +1094,9 @@ function getScrcpyVersion(): Promise<{
       resolve({ success: true, version: "2.4.0-test" });
       return;
     }
-    exec(
-      `"${getScrcpyPath()}" --version`,
+    execFile(
+      getScrcpyPath(),
+      ["--version"],
       { encoding: "utf8" },
       (error, stdout) => {
         if (error) {
@@ -991,7 +1125,7 @@ function getAdbVersion(): Promise<{
       resolve({ success: true, version: "1.0.41-test" });
       return;
     }
-    exec(`"${getAdbPath()}" version`, { encoding: "utf8" }, (error, stdout) => {
+    execFile(getAdbPath(), ["version"], { encoding: "utf8" }, (error, stdout) => {
       if (error) {
         resolve({ success: false, error: error.message });
         return;
@@ -1015,17 +1149,37 @@ function createWindow(): void {
     minHeight: 500,
     frame: false,
     show: false,
-    backgroundColor: "#0F0F14",
+    backgroundColor: "#181825",
     icon: iconPath,
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
+      // No DevTools in packaged builds at all — not just the chord; the default menu and
+      // openDevTools() are already dev-only, this closes the remaining entry points.
+      devTools: !app.isPackaged,
       preload: path.join(__dirname, "../preload/preload.cjs"),
     },
   });
 
-  // Load the app - use dev server URL in development, file in production
-  if (process.env.NODE_ENV === "development" || !app.isPackaged) {
+  // Production: drop Electron's default menu (its toggleDevTools/reload/zoom roles carry
+  // Ctrl+Shift+I, F12, Ctrl+R…), then swallow the DevTools chords as belt-and-braces.
+  // The window is frameless with its own title bar, so nothing else needs that menu.
+  if (app.isPackaged) {
+    Menu.setApplicationMenu(null);
+    mainWindow.webContents.on("before-input-event", (event, input) => {
+      if (input.type !== "keyDown") return;
+      const key = input.key.toLowerCase();
+      const devToolsChord =
+        key === "f12" ||
+        (key === "i" && input.control && input.shift) ||
+        (key === "i" && input.meta && input.alt);
+      if (devToolsChord) event.preventDefault();
+    });
+  }
+
+  // Dev server only when unpackaged: a packaged build must never be talked into loading
+  // localhost (anything on port 5173 would then run with the full IPC bridge).
+  if (!app.isPackaged) {
     mainWindow.loadURL("http://localhost:5173");
     mainWindow.webContents.openDevTools();
   } else {
@@ -1035,34 +1189,10 @@ function createWindow(): void {
   mainWindow.once("ready-to-show", () => {
     mainWindow?.show();
 
-    // Restore device states from persisted history first (prevent status flicker)
-    // This ensures devices show their last known state immediately
-    for (const device of settings.deviceHistory) {
-      if (device.isConnected && mainWindow) {
-        const isWifi = device.id.includes(":");
-        // WiFi devices should have status "connected", USB devices use "device"
-        const status = isWifi ? "connected" : "device";
-        mainWindow.webContents.send("device-change", {
-          type: "add",
-          device: {
-            id: device.id,
-            name: device.name,
-            type: isWifi ? "wifi" : "usb",
-            status,
-          },
-        });
-        // Track notified devices to prevent duplicate notifications
-        notifiedDevices.add(device.id);
-        // Ensure connectedDevices set is populated
-        connectedDevices.add(device.id);
-        connectedDevicesInfo.set(device.id, { name: device.name });
-      }
-    }
-
-    // Start ADB server and wait for it to be ready before initializing tracker
-    // This ensures tracker has valid ADB connection from the start
+    // Start ADB server first so restored device states are validated against real ADB state
     logger.info("Starting ADB server and scheduling auto-connect...");
-    startAdbServer().then(() => {
+    startAdbServer().then(async () => {
+      await restoreDeviceStatesFromHistory();
       logger.info("ADB server ready, initializing tracker...");
       // ADB is ready, now initialize tracker
       setImmediate(() => {
@@ -1093,7 +1223,6 @@ function createWindow(): void {
       mainWindow?.hide();
     } else {
       // Quit - use same logic as tray quit
-      isCleaningUp = true;
       await cleanupAllProcesses();
       if (mainWindow) {
         mainWindow.destroy();
@@ -1131,7 +1260,7 @@ ipcMain.handle("quit-app", async (): Promise<void> => {
   // Give renderer time to show animation
   await new Promise((resolve) => setTimeout(resolve, 500));
 
-  // Start cleanup - cleanupAllProcesses will set isCleaningUp internally
+  // cleanupAllProcesses runs once; concurrent quit paths await the same promise
   await cleanupAllProcesses();
 
   if (mainWindow) {
@@ -1162,17 +1291,13 @@ ipcMain.handle(
             id: "emulator-5554",
             name: "Android Emulator",
             type: "usb",
-            status: connectedDevices.has("emulator-5554")
-              ? "connected"
-              : "disconnected",
+            status: "device",
           },
           {
             id: "192.168.1.100:5555",
             name: "Xiaomi 13 Pro",
             type: "wifi",
-            status: connectedDevices.has("192.168.1.100:5555")
-              ? "connected"
-              : "disconnected",
+            status: "device",
           },
         ],
       };
@@ -1183,9 +1308,10 @@ ipcMain.handle(
       logger.info("Fetching device list...");
     }
     return new Promise((resolve) => {
-      exec(
-        `"${getAdbPath()}" devices -l`,
-        { encoding: "utf8" },
+      execFile(
+        getAdbPath(),
+        ["devices", "-l"],
+        { encoding: "utf8", timeout: 5000 },
         (error, stdout, stderr) => {
           if (error) {
             logger.error("Failed to get devices", { error, stderr });
@@ -1214,6 +1340,9 @@ ipcMain.handle(
     _,
     deviceId: string
   ): Promise<{ success: boolean; error?: string }> => {
+    if (!isValidDeviceId(deviceId)) {
+      return { success: false, error: "Invalid device id" };
+    }
     return connectWifiDevice(deviceId);
   }
 );
@@ -1225,6 +1354,9 @@ ipcMain.handle(
     _,
     deviceId: string
   ): Promise<{ success: boolean; ip?: string; error?: string }> => {
+    if (!isValidDeviceId(deviceId)) {
+      return { success: false, error: "Invalid device id" };
+    }
     if (TEST_MODE) {
       return { success: true, ip: "192.168.1.100" };
     }
@@ -1232,8 +1364,9 @@ ipcMain.handle(
     logger.info(`Enabling TCP/IP mode for device: ${deviceId}`);
     return new Promise((resolve) => {
       // First, get device IP address while still in USB mode
-      exec(
-        `"${getAdbPath()}" -s ${deviceId} shell ip route`,
+      execFile(
+        getAdbPath(),
+        ["-s", deviceId, "shell", "ip", "route"],
         { encoding: "utf8" },
         (error2, stdout2, stderr2) => {
           let ip = "";
@@ -1246,8 +1379,9 @@ ipcMain.handle(
           }
 
           // Then enable TCP/IP mode on port 5555
-          exec(
-            `"${getAdbPath()}" -s ${deviceId} tcpip 5555`,
+          execFile(
+            getAdbPath(),
+            ["-s", deviceId, "tcpip", "5555"],
             { encoding: "utf8" },
             (error, stdout, stderr) => {
               if (error) {
@@ -1291,15 +1425,15 @@ async function connectWifiDevice(
 ): Promise<{ success: boolean; error?: string }> {
   return new Promise((resolve) => {
     if (TEST_MODE) {
-      connectedDevices.add(deviceId);
       connectedDevicesInfo.set(deviceId, { name: "Test Device" });
       resolve({ success: true });
       return;
     }
 
     logger.info(`Connecting to WiFi device: ${deviceId}`);
-    exec(
-      `"${getAdbPath()}" connect ${deviceId}`,
+    execFile(
+      getAdbPath(),
+      ["connect", deviceId],
       { encoding: "utf8" },
       (error, stdout, stderr) => {
         if (error) {
@@ -1314,11 +1448,10 @@ async function connectWifiDevice(
           stdout.includes("connected") ||
           stdout.includes("already connected")
         ) {
-          connectedDevices.add(deviceId);
-
           // Get device name after successful connection
-          exec(
-            `"${getAdbPath()}" -s ${deviceId} shell getprop ro.product.model`,
+          execFile(
+            getAdbPath(),
+            ["-s", deviceId, "shell", "getprop", "ro.product.model"],
             { encoding: "utf8" },
             (err, modelOutput) => {
               const deviceName = err ? deviceId : modelOutput.trim() || deviceId;
@@ -1326,7 +1459,7 @@ async function connectWifiDevice(
               logger.info(`Successfully connected to ${deviceId}, name: ${deviceName}`);
 
               // Notify frontend about successful connection
-              notifyDeviceConnected(deviceId, deviceName, "wifi");
+              sendDeviceChange("add", { id: deviceId, adbState: "device", name: deviceName });
             }
           );
 
@@ -1356,6 +1489,10 @@ ipcMain.handle(
     _,
     deviceId: string
   ): Promise<{ success: boolean; deviceId?: string; error?: string }> => {
+    if (!isValidDeviceId(deviceId)) {
+      return { success: false, error: "Invalid device id" };
+    }
+
     const isWifi = deviceId.includes(":");
 
     logger.info(
@@ -1364,6 +1501,11 @@ ipcMain.handle(
 
     // Fresh connect: drop any stale session record/audio/camera overrides
     clearSessionOverrides(deviceSessionOverrides, deviceId);
+
+    // A second connect must not orphan the previous scrcpy process for this device
+    if (deviceProcesses.has(deviceId)) {
+      await stopTrackedProcess(deviceProcesses, deviceId, { forRestart: true });
+    }
 
     // If WIFI device, connect first
     if (isWifi) {
@@ -1390,7 +1532,6 @@ ipcMain.handle(
     // Test mode - just log
     if (TEST_MODE) {
       logger.debug("Starting scrcpy with args:", { args });
-      connectedDevices.add(deviceId);
       return { success: true, deviceId };
     }
 
@@ -1427,7 +1568,6 @@ ipcMain.handle(
     }
 
     deviceProcesses.set(deviceId, { pid: scrcpyPid, proc: proc });
-    connectedDevices.add(deviceId);
     logger.info(
       `Scrcpy started successfully for ${deviceId} (PID: ${scrcpyPid})`
     );
@@ -1441,7 +1581,6 @@ ipcMain.handle(
     const notifyScrcpyExit = () => {
       clearInterval(checkInterval);
       deviceProcesses.delete(deviceId);
-      connectedDevices.delete(deviceId);
       // Intentional restart preserves session; natural close clears it
       onProcessExitMaybeClearSession(
         preserveSessionOnExit,
@@ -1478,7 +1617,8 @@ ipcMain.handle(
     // Check if scrcpy is still running periodically (cross-platform isProcessRunning)
     const checkInterval = registerInterval(() => {
       const procInfo = deviceProcesses.get(deviceId);
-      if (!procInfo) {
+      // A restart may have replaced the map entry; this interval only owns scrcpyPid.
+      if (!procInfo || procInfo.pid !== scrcpyPid) {
         clearInterval(checkInterval);
         activeIntervals.delete(checkInterval);
         return;
@@ -1859,14 +1999,18 @@ ipcMain.handle(
     if (TEST_MODE) {
       return { success: true, packageName: "com.test.app" };
     }
+    if (!isValidDeviceId(deviceId)) {
+      return { success: false, error: "Invalid device id" };
+    }
 
     const adbPath = getAdbPath();
 
     logger.info(`Installing APK on ${deviceId}: ${apkPath}`);
 
     return new Promise((resolve) => {
-      exec(
-        `"${adbPath}" -s ${deviceId} install -r "${apkPath}"`,
+      execFile(
+        adbPath,
+        ["-s", deviceId, "install", "-r", apkPath],
         { encoding: "utf8" },
         (error, stdout, stderr) => {
           if (error) {
@@ -1903,7 +2047,6 @@ ipcMain.handle(
     logger.info(`Stopping scrcpy for device: ${deviceId}`);
 
     await stopTrackedProcess(deviceProcesses, deviceId);
-    connectedDevices.delete(deviceId);
     clearSessionOverrides(deviceSessionOverrides, deviceId);
 
     // 通知渲染进程更新状态
@@ -2191,7 +2334,6 @@ async function restartScrcpySession(
     });
 
     if (TEST_MODE) {
-      connectedDevices.add(deviceId);
       return { success: true };
     }
 
@@ -2216,7 +2358,6 @@ async function restartScrcpySession(
     }
 
     deviceProcesses.set(deviceId, { pid: scrcpyPid, proc: newProc });
-    connectedDevices.add(deviceId);
 
     newProc.stdout?.on("data", (data: Buffer) => {
       logger.debug(`[SCRCPY STDOUT ${deviceId}]: ${data.toString().trim()}`);
@@ -2232,7 +2373,6 @@ async function restartScrcpySession(
     const notifyScrcpyExit = (code: unknown) => {
       logger.info(`Scrcpy exited for ${deviceId} with code: ${code}`);
       deviceProcesses.delete(deviceId);
-      connectedDevices.delete(deviceId);
       onProcessExitMaybeClearSession(
         preserveSessionOnExit,
         deviceSessionOverrides,
@@ -2423,10 +2563,12 @@ ipcMain.handle(
     logger.info(`Stopping session recording for device: ${deviceId}`);
     const recordPath = resolveRecordPath(settings.display.recordPath, deviceId);
 
-    await stopTrackedProcess(deviceProcesses, deviceId);
-    connectedDevices.delete(deviceId);
+    // Single restart path: restartScrcpySession merges forceRecord:false BEFORE
+    // stopping the old process, so the exit handler cannot wipe session overrides.
+    const result = await restartScrcpySession(deviceId, { forceRecord: false });
 
-    // Best-effort repair of tiny/corrupt files (optional; needs system ffmpeg)
+    // Old process has exited and the file is closed — best-effort repair of tiny/corrupt
+    // files. Repair failure is logged only and must not change the restart result.
     if (!TEST_MODE && existsSync(recordPath)) {
       try {
         const fileSize = statSync(recordPath).size;
@@ -2440,8 +2582,8 @@ ipcMain.handle(
       }
     }
 
-    // Resume mirror without session record; keep display.record (auto-record) unchanged
-    return restartScrcpySession(deviceId, { forceRecord: false });
+    // display.record (auto-record) stays untouched
+    return result;
   }
 );
 
@@ -2579,6 +2721,9 @@ ipcMain.handle("get-chrome-version", async () => {
 ipcMain.handle(
   "get-encoders",
   async (_, deviceId: string, codec: string): Promise<{ success: boolean; encoders?: EncoderInfo[]; error?: string }> => {
+    if (!isValidDeviceId(deviceId)) {
+      return { success: false, error: "Invalid device id" };
+    }
     return getEncodersFromDevice(deviceId, codec);
   }
 );
@@ -2792,8 +2937,9 @@ function getScrcpyPath(): string {
 
 // Get current adb path (use custom path if set, otherwise default)
 function getAdbPath(): string {
-  // Check multiple ways to detect dev mode
-  const isDev = process.env.ELECTRON_IS_DEV === "1" || process.env.NODE_ENV === "development" || !app.isPackaged;
+  // Only the packaging flag decides: a packaged build must use the bundled/custom path even
+  // if some launcher sets NODE_ENV=development.
+  const isDev = !app.isPackaged;
   const adbPath = (
     isDev
       ? path.join(process.cwd(), "app", PLATFORM_FOLDER, getAdbExecutable())
@@ -3009,24 +3155,26 @@ app.whenReady().then(async () => {
 
 // Clean up all processes before app quits
 app.on("will-quit", async (e) => {
-  // 如果正在退出中，直接返回
-  if (isCleaningUp || isQuittingForUpdate) {
-    e.preventDefault();
+  // Always take over the quit: cleanup is async and must finish before exit
+  e.preventDefault();
+
+  // Update flow already cleaned up and exits via app.exit(0)
+  if (isQuittingForUpdate) {
     return;
   }
 
-  isCleaningUp = true;
   logger.info("App is quitting, cleaning up all processes...");
 
   try {
     await cleanupAllProcesses();
-    logger.info("Cleanup completed, letting app quit");
-    // 不调用 app.quit()，让 Electron 自动退出
+    logger.info("Cleanup completed, exiting app");
   } catch (err: unknown) {
     const errorMessage = err instanceof Error ? err.message : String(err);
     logger.error("Error during cleanup before quit", errorMessage);
-    // 即使清理失败也让应用退出
+    // Even on cleanup failure the app must exit
   }
+
+  app.exit(0);
 });
 
 app.on("window-all-closed", () => {
@@ -3256,6 +3404,11 @@ ipcMain.handle(
     } catch (error: any) {
       logger.error("Failed to install update", { error: error.message });
       isQuittingForUpdate = false;
+      // cleanupAllProcesses stopped the tracker and flagged it as stopped for good; the app
+      // keeps running after a failed install, so bring device tracking back.
+      trackerStopped = false;
+      trackerRestartCount = 0;
+      void initDeviceTracker();
       return {
         success: false,
         error: error.message,

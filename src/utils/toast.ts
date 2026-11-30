@@ -1,8 +1,11 @@
 /**
- * Toast notification utility
- * Creates DOM-based toast notifications with animations
- * Supports showing only one toast at a time to prevent overlapping
+ * Toast notification utility.
+ * Hands toasts to the mounted ToastHost (beUI AnimatedToastStack); this module
+ * stays plain TypeScript so non-React callers can keep importing it.
  */
+
+import type { ToastStatus } from "@/components/motion/animated-toast-stack";
+import { clearAllToasts, emitToast } from "@/components/ToastHost";
 
 type ToastType = "default" | "success" | "error" | "warning" | "info";
 
@@ -11,18 +14,14 @@ interface ToastOptions {
   duration?: number;
 }
 
-// Track the current toast element to prevent overlapping
-let currentToast: HTMLElement | null = null;
-
-/**
- * Remove any existing toast before showing a new one
- */
-function clearExistingToast(): void {
-  if (currentToast && currentToast.parentElement) {
-    currentToast.remove();
-  }
-  currentToast = null;
-}
+// The stack has no "warning" status; neutral is the closest match.
+const STATUS_BY_TYPE: Record<ToastType, ToastStatus> = {
+  default: "neutral",
+  success: "success",
+  error: "error",
+  warning: "neutral",
+  info: "info",
+};
 
 /**
  * Show a toast notification
@@ -32,28 +31,13 @@ function clearExistingToast(): void {
 export function showToast(message: string, options: ToastOptions = {}): void {
   const { type = "default", duration = 2000 } = options;
 
-  // Clear any existing toast first to prevent overlapping
-  clearExistingToast();
-
-  const toast = document.createElement("div");
-  toast.className = `toast ${type !== "default" ? `toast-${type}` : ""}`;
-  toast.textContent = message;
-  document.body.appendChild(toast);
-
-  // Track current toast
-  currentToast = toast;
-
-  setTimeout(() => {
-    if (toast === currentToast) {
-      toast.classList.add("fade-out");
-      setTimeout(() => {
-        if (toast === currentToast) {
-          toast.remove();
-          currentToast = null;
-        }
-      }, 300);
-    }
-  }, duration);
+  emitToast({
+    title: message,
+    status: STATUS_BY_TYPE[type],
+    duration,
+    // The stack has no warning status; carry the type so the host picks the right chime.
+    sound: type === "default" || type === "info" ? "notify" : type,
+  });
 }
 
 /**
@@ -85,8 +69,8 @@ export function showInfo(message: string): void {
 }
 
 /**
- * Dismiss the current toast manually
+ * Dismiss every toast currently on screen
  */
 export function dismissToast(): void {
-  clearExistingToast();
+  clearAllToasts();
 }

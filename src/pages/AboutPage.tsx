@@ -3,6 +3,7 @@ import { electronAPI } from "../utils/electron";
 import UpdateDialog from "../components/UpdateDialog";
 import { Github, ExternalLink, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Button } from "@/components/motion/button/base";
 
 interface VersionInfo {
   appVersion: string;
@@ -47,11 +48,17 @@ export default function AboutPage() {
   };
 
   return (
-    <div className="content-wrapper about-page">
+    <div className="flex flex-col gap-8 p-8">
       {/* App Header */}
-      <div className="about-header">
-        <div className="about-logo-icon">
-          <svg width="48" height="48" viewBox="0 0 64 64" fill="none">
+      <header className="flex flex-col items-center gap-3 text-center">
+        <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/15 text-primary">
+          <svg
+            width="40"
+            height="40"
+            viewBox="0 0 64 64"
+            fill="none"
+            aria-hidden="true"
+          >
             <rect
               x="8"
               y="12"
@@ -76,67 +83,69 @@ export default function AboutPage() {
             />
           </svg>
         </div>
-        <h1 className="about-app-name">iScrcpy</h1>
-        <p className="about-app-version">v{versions.appVersion} by Jochen</p>
-        <p className="about-tagline">{t("about.description")}</p>
-      </div>
+        <h1 className="text-2xl font-semibold">iScrcpy</h1>
+        <p className="text-sm text-muted-foreground">
+          {t("about.versionBy", { version: versions.appVersion })}
+        </p>
+        <p className="text-sm text-muted-foreground">{t("about.description")}</p>
+      </header>
 
       {/* Info Card - Version & Links combined */}
-      <div className="settings-card">
-        <div className="card-body">
-          {/* Version Info */}
-          <div className="about-version-row">
-            <div className="about-version-item">
-              <span className="about-version-label">Scrcpy</span>
-              <span className="about-version-value">{versions.scrcpyVersion}</span>
+      <section className="mx-auto flex w-full max-w-2xl flex-col gap-6 rounded-2xl border border-border bg-card p-6">
+        {/* Version Info */}
+        <div className="flex flex-col gap-3">
+          <h2 className="text-base font-medium">{t("about.version")}</h2>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="flex flex-col gap-1 rounded-xl bg-muted/40 px-4 py-3">
+              <span className="text-xs text-muted-foreground">Scrcpy</span>
+              <span className="text-sm font-medium">{versions.scrcpyVersion}</span>
             </div>
-            <div className="about-version-item">
-              <span className="about-version-label">ADB</span>
-              <span className="about-version-value">{versions.adbVersion}</span>
+            <div className="flex flex-col gap-1 rounded-xl bg-muted/40 px-4 py-3">
+              <span className="text-xs text-muted-foreground">ADB</span>
+              <span className="text-sm font-medium">{versions.adbVersion}</span>
             </div>
           </div>
+        </div>
 
-          {/* Divider */}
-          <div className="about-divider"></div>
+        {/* Divider */}
+        <div className="border-t border-border" />
 
-          {/* Links */}
-          <div className="about-links-row">
-            <button
-              className="about-link-card"
+        {/* Links */}
+        <div className="flex flex-col gap-3">
+          <h2 className="text-base font-medium">{t("about.links")}</h2>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              size="sm"
               onClick={() => openExternal("https://github.com/JochenYang/iScrcpy")}
             >
-              <Github size={20} />
-              <div className="about-link-content">
-                <span className="about-link-title">iScrcpy</span>
-                <span className="about-link-desc">{t("about.github")}</span>
-              </div>
-              <ExternalLink size={14} className="about-link-arrow" />
-            </button>
-            <button
-              className="about-link-card"
+              <Github size={16} />
+              iScrcpy
+              <ExternalLink size={14} className="text-muted-foreground" />
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
               onClick={() => openExternal("https://github.com/Genymobile/scrcpy")}
             >
-              <Github size={20} />
-              <div className="about-link-content">
-                <span className="about-link-title">scrcpy</span>
-                <span className="about-link-desc">{t("about.github")}</span>
-              </div>
-              <ExternalLink size={14} className="about-link-arrow" />
-            </button>
+              <Github size={16} />
+              scrcpy
+              <ExternalLink size={14} className="text-muted-foreground" />
+            </Button>
           </div>
-
-          {/* Update Check Button */}
-          <div className="about-divider"></div>
-          <button
-            className="btn btn-outline"
-            onClick={() => setShowUpdateDialog(true)}
-            style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", marginTop: "16px" }}
-          >
-            <RefreshCw size={16} />
-            {t("settings.update.checkNow")}
-          </button>
         </div>
-      </div>
+
+        {/* Update Check Button */}
+        <div className="border-t border-border" />
+        <Button
+          variant="outline"
+          className="w-full"
+          onClick={() => setShowUpdateDialog(true)}
+        >
+          <RefreshCw size={16} />
+          {t("settings.update.checkNow")}
+        </Button>
+      </section>
 
       {/* Update Dialog */}
       {showUpdateDialog && <UpdateDialog onClose={() => setShowUpdateDialog(false)} />}

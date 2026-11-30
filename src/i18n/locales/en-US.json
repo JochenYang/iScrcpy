@@ -10,23 +10,44 @@
     "settings": "Logs",
     "about": "About",
     "expand": "Expand",
-    "collapse": "Collapse"
+    "collapse": "Collapse",
+    "navLabel": "Main navigation"
+  },
+  "titlebar": {
+    "minimize": "Minimize",
+    "maximize": "Maximize",
+    "close": "Close",
+    "theme": "Toggle theme",
+    "sounds": "Interface sounds"
   },
   "devices": {
     "title": "Device List",
     "refresh": "Refresh",
+    "refreshButton": {
+      "refreshing": "Refreshing",
+      "updated": "Updated"
+    },
     "connectAll": "Connect All",
     "usbDevices": "USB Devices",
     "wifiDevices": "WiFi Devices",
     "addWifiDevice": "Add WiFi Device",
     "connect": "Start Mirroring",
     "disconnect": "Stop Mirroring",
-    "connecting": "Mirroring",
-    "connected": "Connected",
-    "disconnected": "Offline",
+    "status": {
+      "mirroring": "Mirroring",
+      "connecting": "Connecting",
+      "device": "Connected",
+      "unauthorized": "Unauthorized",
+      "offline": "Offline",
+      "starting": "Starting..."
+    },
     "enableWifi": "Enable WiFi",
     "record": "Record",
     "audio": "Audio",
+    "muteToggle": {
+      "mute": "Mute",
+      "unmute": "Unmute"
+    },
     "camera": "Camera",
     "detectingDevices": "Detecting devices...",
     "fileManager": {
@@ -51,9 +72,12 @@
       "deleteSuccess": "Deleted",
       "deleteFailed": "Delete failed",
       "deleteConfirm": "Are you sure you want to delete {{name}}?",
+      "confirmDelete": "Confirm delete",
+      "deleting": "Deleting...",
       "createFolderSuccess": "Folder created successfully",
       "createFolderFailed": "Failed to create folder",
-      "enterFolderName": "Enter folder name"
+      "enterFolderName": "Enter folder name",
+      "createFolderDesc": "Name the new folder to create in the current directory."
     },
     "installApk": {
       "title": "Install APK",
@@ -135,6 +159,17 @@
     "cameraDesc": "Mirror camera instead of screen",
     "cameraSize": "Camera Resolution",
     "cameraFps": "Camera Frame Rate",
+    "cameraFacing": "Camera Facing",
+    "cameraFacingAuto": "Auto (first camera)",
+    "cameraFacingFront": "Front",
+    "cameraFacingBack": "Back",
+    "cameraFacingExternal": "External",
+    "videoSection": "Video & Audio",
+    "windowBehavior": "Window Behavior",
+    "commandPreview": "Command Preview",
+    "copy": "Copy",
+    "copied": "Copied",
+    "browse": "Browse",
     "save": "Save Settings",
     "saved": "Settings saved"
   },
@@ -178,6 +213,9 @@
     "forward": "Forward Tunnel",
     "cleanup": "Auto Cleanup",
     "cleanupDesc": "Automatically cleanup server on disconnect",
+    "binaries": "Scrcpy / ADB",
+    "browse": "Browse",
+    "defaultPath": "{{path}} (default)",
     "save": "Save Settings",
     "saved": "Settings saved"
   },
@@ -193,7 +231,8 @@
     "github": "GitHub Repository",
     "documentation": "Documentation",
     "openLogsFolder": "Open Logs Folder",
-    "description": "Android screen mirroring tool powered by Scrcpy"
+    "description": "Android screen mirroring tool powered by Scrcpy",
+    "versionBy": "v{{version}} by Jochen"
   },
   "statusBar": {
     "language": "Language"
@@ -236,7 +275,7 @@
     "shortcutFailed": "Failed to create shortcut",
     "saved": "Settings saved",
     "update": {
-      "title": "Check for Updates",
+      "title": "Software Update",
       "checkNow": "Check Now",
       "checking": "Checking for updates...",
       "checkFailed": "Failed to check for updates",
@@ -248,17 +287,22 @@
       "releaseNotes": "Release Notes",
       "download": "Download Update",
       "downloading": "Downloading...",
+      "downloadAction": "Download",
+      "downloadingAction": "Downloading…",
       "downloadFailed": "Failed to download update",
       "downloadComplete": "Download complete",
+      "downloaded": "Downloaded",
+      "downloadProgress": "Download progress",
       "visitRelease": "Visit Release Page",
       "installNow": "Install Now",
       "later": "Later",
-      "latest": "You are using the latest version",
+      "latest": "You're up to date",
+      "gotIt": "Got it",
       "autoCheck": "Auto-check for updates",
       "autoCheckDesc": "Automatically check for updates when the app starts"
     },
     "closeConfirm": {
-      "title": "Close iScrcpy",
+      "title": "Close iScrcpy?",
       "message": "How would you like to close iScrcpy?",
       "detail": "Minimize to Tray will keep iScrcpy running in the background.\nQuit will completely exit the application.",
       "minimizeToTray": "Minimize to Tray",
@@ -267,6 +311,11 @@
       "terminating": "Stopping services...",
       "terminatingDesc": "Please wait while cleaning up resources..."
     }
+  },
+  "toast": {
+    "dismiss": "Dismiss notification",
+    "region": "Notifications",
+    "more": "{count} more"
   },
   "tray": {
     "showWindow": "Show Window",

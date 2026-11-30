@@ -10,23 +10,44 @@
     "settings": "ログ",
     "about": "について",
     "expand": "展開",
-    "collapse": "折りたたむ"
+    "collapse": "折りたたむ",
+    "navLabel": "メインナビゲーション"
+  },
+  "titlebar": {
+    "minimize": "最小化",
+    "maximize": "最大化",
+    "close": "閉じる",
+    "theme": "テーマを切り替え",
+    "sounds": "UI サウンド"
   },
   "devices": {
     "title": "デバイスリスト",
     "refresh": "更新",
+    "refreshButton": {
+      "refreshing": "更新中",
+      "updated": "更新しました"
+    },
     "connectAll": "すべて接続",
     "usbDevices": "USBデバイス",
     "wifiDevices": "WiFiデバイス",
     "addWifiDevice": "WiFiデバイスを追加",
     "connect": "ミラーリング開始",
     "disconnect": "ミラーリング停止",
-    "connecting": "ミラーリング中",
-    "connected": "接続済み",
-    "disconnected": "オフライン",
+    "status": {
+      "mirroring": "ミラーリング中",
+      "connecting": "接続中",
+      "device": "接続済み",
+      "unauthorized": "未認証",
+      "offline": "オフライン",
+      "starting": "起動中…"
+    },
     "enableWifi": "WiFi有効化",
     "record": "録画",
     "audio": "音声",
+    "muteToggle": {
+      "mute": "ミュート",
+      "unmute": "ミュート解除"
+    },
     "camera": "カメラ",
     "detectingDevices": "デバイスを検出中...",
     "fileManager": {
@@ -51,9 +72,12 @@
       "deleteSuccess": "削除されました",
       "deleteFailed": "削除に失敗しました",
       "deleteConfirm": "{{name}} を削除してもよろしいですか？",
+      "confirmDelete": "削除の確認",
+      "deleting": "削除中...",
       "createFolderSuccess": "フォルダーを作成しました",
       "createFolderFailed": "フォルダーの作成に失敗しました",
-      "enterFolderName": "フォルダー名を入力"
+      "enterFolderName": "フォルダー名を入力",
+      "createFolderDesc": "現在のディレクトリに作成する新しいフォルダーの名前を入力してください。"
     },
     "installApk": {
       "title": "APKをインストール",
@@ -135,6 +159,17 @@
     "cameraDesc": "画面の代わりにカメラをミラーリング",
     "cameraSize": "カメラ解像度",
     "cameraFps": "カメラフレームレート",
+    "cameraFacing": "カメラの向き",
+    "cameraFacingAuto": "自動（最初のカメラ）",
+    "cameraFacingFront": "フロント",
+    "cameraFacingBack": "バック",
+    "cameraFacingExternal": "外部",
+    "videoSection": "ビデオとオーディオ",
+    "windowBehavior": "ウィンドウの動作",
+    "commandPreview": "コマンドプレビュー",
+    "copy": "コピー",
+    "copied": "コピーしました",
+    "browse": "参照",
     "save": "設定を保存",
     "saved": "設定を保存しました"
   },
@@ -178,6 +213,9 @@
     "forward": "フォワードトンネル",
     "cleanup": "自動クリーンアップ",
     "cleanupDesc": "切断時にサーバーを自動的にクリーンアップ",
+    "binaries": "Scrcpy / ADB",
+    "browse": "参照",
+    "defaultPath": "{{path}}（デフォルト）",
     "save": "設定を保存",
     "saved": "設定を保存しました"
   },
@@ -193,7 +231,8 @@
     "github": "GitHubリポジトリ",
     "documentation": "ドキュメント",
     "openLogsFolder": "ログフォルダを開く",
-    "description": "Scrcpyベースのandroid画面ミラーリングツール"
+    "description": "Scrcpyベースのandroid画面ミラーリングツール",
+    "versionBy": "v{{version}} by Jochen"
   },
   "statusBar": {
     "language": "言語"
@@ -226,7 +265,7 @@
     "shortcutFailed": "ショットカットの作成に失敗しました",
     "saved": "設定を保存しました",
     "update": {
-      "title": "アップデートを確認",
+      "title": "ソフトウェアアップデート",
       "checkNow": "今すぐ確認",
       "checking": "アップデートを確認中...",
       "checkFailed": "アップデートの確認に失敗しました",
@@ -238,17 +277,22 @@
       "releaseNotes": "リリースノート",
       "download": "アップデートをダウンロード",
       "downloading": "ダウンロード中...",
+      "downloadAction": "ダウンロード",
+      "downloadingAction": "ダウンロード中…",
       "downloadFailed": "ダウンロードに失敗しました",
       "downloadComplete": "ダウンロードが完了しました",
+      "downloaded": "ダウンロード済み",
+      "downloadProgress": "ダウンロードの進行状況",
       "visitRelease": "リリースページを開く",
       "installNow": "今すぐインストール",
       "later": "後で行う",
-      "latest": "最新バージョンを使用しています",
+      "latest": "最新の状態です",
+      "gotIt": "了解",
       "autoCheck": "自動的にアップデートを確認",
       "autoCheckDesc": "アプリ起動時に自動的にアップデートを確認します"
     },
     "closeConfirm": {
-      "title": "iScrcpyを閉じる",
+      "title": "iScrcpyを閉じますか？",
       "message": "iScrcpyをどう閉じますか？",
       "detail": "トレイに最小化すると、iScrcpyがバックグラウンドで実行され続けます。\n終了するとアプリケーションが完全に終了します。",
       "minimizeToTray": "トレイに最小化",
@@ -267,6 +311,11 @@
     "edit": "編集",
     "close": "閉じる",
     "custom": "カスタム"
+  },
+  "toast": {
+    "dismiss": "通知を閉じる",
+    "region": "通知",
+    "more": "他 {count} 件"
   },
   "tray": {
     "showWindow": "ウィンドウを表示",

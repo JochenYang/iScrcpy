@@ -5,12 +5,24 @@ export interface FileDialogOptions {
   filters?: { name: string; extensions: string[] }[];
 }
 
+/**
+ * Device connection state. Mirrored from the ADB `devices` state column so the
+ * UI never has to guess: the tracker and `adb devices -l` both emit these values.
+ * Mirroring/recording/camera are session state and live in deviceStore, not here.
+ */
+export type DeviceStatus =
+  | "device" // ADB ready
+  | "offline" // not listed by adb, or adb reports offline / unknown state
+  | "unauthorized" // needs on-device authorization
+  | "recovery"
+  | "connecting"; // app-level only: `adb connect` in flight
+
 // Device info
 export interface DeviceInfo {
   id: string;
   name: string;
   type: "usb" | "wifi";
-  status: string;
+  status: DeviceStatus;
 }
 
 // Display settings
@@ -32,6 +44,8 @@ export interface DisplaySettings {
   recordTimeLimit: number;
   camera: boolean;
   cameraId: string;
+  /** Empty string emits no --camera-facing (scrcpy picks the first camera). */
+  cameraFacing?: "" | "front" | "back" | "external";
   cameraSize: string;
   cameraFps: number;
   windowBorderless: boolean;
@@ -143,18 +157,20 @@ export interface ElectronAPI {
   startCamera: (deviceId: string) => Promise<{ success: boolean; error?: string }>;
   stopCamera: (deviceId: string) => Promise<{ success: boolean }>;
 
-  // Scrcpy event listeners
-  onScrcpyExit: (callback: (deviceId: string) => void) => void;
+  // Scrcpy event listeners — each returns an unsubscribe function (precise removal;
+  // the removeXxxListener variants clear every listener for that event and exist only
+  // for the App-level owner in useDeviceEvents).
+  onScrcpyExit: (callback: (deviceId: string) => void) => () => void;
   removeScrcpyExitListener: () => void;
-  onScrcpyStarted: (callback: (deviceId: string) => void) => void;
+  onScrcpyStarted: (callback: (deviceId: string) => void) => () => void;
   removeScrcpyStartedListener: () => void;
 
   // Camera exit event listeners
-  onCameraExit: (callback: (deviceId: string) => void) => void;
+  onCameraExit: (callback: (deviceId: string) => void) => () => void;
   removeCameraExitListener: () => void;
 
-  // Device change listeners
-  onDeviceChange: (callback: (event: any, data: { type: string; device: any }) => void) => void;
+  // Device change listeners — payload mirrors what main.ts sends for tracker add/change/remove
+  onDeviceChange: (callback: (event: any, data: { type: "add" | "change" | "remove"; device: DeviceInfo }) => void) => () => void;
   removeDeviceChangeListener: () => void;
 
   // Device history

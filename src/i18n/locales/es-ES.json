@@ -10,23 +10,44 @@
     "settings": "Registros",
     "about": "Acerca de",
     "expand": "Expandir",
-    "collapse": "Contraer"
+    "collapse": "Contraer",
+    "navLabel": "Navegación principal"
+  },
+  "titlebar": {
+    "minimize": "Minimizar",
+    "maximize": "Maximizar",
+    "close": "Cerrar",
+    "theme": "Cambiar tema",
+    "sounds": "Sonidos de la interfaz"
   },
   "devices": {
     "title": "Lista de Dispositivos",
     "refresh": "Actualizar",
+    "refreshButton": {
+      "refreshing": "Actualizando",
+      "updated": "Actualizado"
+    },
     "connectAll": "Conectar Todos",
     "usbDevices": "Dispositivos USB",
     "wifiDevices": "Dispositivos WiFi",
     "addWifiDevice": "Agregar Dispositivo WiFi",
     "connect": "Iniciar Duplicación",
     "disconnect": "Detener Duplicación",
-    "connecting": "Duplicando",
-    "connected": "Conectado",
-    "disconnected": "Desconectado",
+    "status": {
+      "mirroring": "Duplicando",
+      "connecting": "Conectando",
+      "device": "Conectado",
+      "unauthorized": "No autorizado",
+      "offline": "Desconectado",
+      "starting": "Iniciando..."
+    },
     "enableWifi": "Habilitar WiFi",
     "record": "Grabar",
     "audio": "Audio",
+    "muteToggle": {
+      "mute": "Silenciar",
+      "unmute": "Activar sonido"
+    },
     "camera": "Cámara",
     "detectingDevices": "Detectando dispositivos...",
     "fileManager": {
@@ -51,9 +72,12 @@
       "deleteSuccess": "Eliminado",
       "deleteFailed": "Error al eliminar",
       "deleteConfirm": "¿Estás seguro de que deseas eliminar {{name}}?",
+      "confirmDelete": "Confirmar eliminación",
+      "deleting": "Eliminando...",
       "createFolderSuccess": "Carpeta creada exitosamente",
       "createFolderFailed": "Error al crear la carpeta",
-      "enterFolderName": "Ingresa el nombre de la carpeta"
+      "enterFolderName": "Ingresa el nombre de la carpeta",
+      "createFolderDesc": "Nombra la nueva carpeta que se creará en el directorio actual."
     },
     "installApk": {
       "title": "Instalar APK",
@@ -135,6 +159,17 @@
     "cameraDesc": "Espejar cámara en lugar de pantalla",
     "cameraSize": "Resolución de Cámara",
     "cameraFps": "Fotogramas de Cámara",
+    "cameraFacing": "Orientación de cámara",
+    "cameraFacingAuto": "Automático (primera cámara)",
+    "cameraFacingFront": "Frontal",
+    "cameraFacingBack": "Trasera",
+    "cameraFacingExternal": "Externa",
+    "videoSection": "Vídeo y Audio",
+    "windowBehavior": "Comportamiento de la Ventana",
+    "commandPreview": "Vista previa del comando",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "browse": "Examinar",
     "save": "Guardar Configuración",
     "saved": "Configuración guardada"
   },
@@ -178,6 +213,9 @@
     "forward": "Túnel Directo",
     "cleanup": "Limpieza Automática",
     "cleanupDesc": "Limpiar automáticamente el servidor al desconectar",
+    "binaries": "Scrcpy / ADB",
+    "browse": "Examinar",
+    "defaultPath": "{{path}} (predeterminado)",
     "save": "Guardar Configuración",
     "saved": "Configuración guardada"
   },
@@ -193,7 +231,8 @@
     "github": "Repositorio de GitHub",
     "documentation": "Documentación",
     "openLogsFolder": "Abrir Carpeta de Registros",
-    "description": "Herramienta de duplicación de pantalla Android basada en Scrcpy"
+    "description": "Herramienta de duplicación de pantalla Android basada en Scrcpy",
+    "versionBy": "v{{version}} por Jochen"
   },
   "statusBar": {
     "language": "Idioma"
@@ -226,7 +265,7 @@
     "shortcutFailed": "Error al crear el acceso directo",
     "saved": "Configuración guardada",
     "update": {
-      "title": "Buscar actualizaciones",
+      "title": "Actualización de software",
       "checkNow": "Buscar ahora",
       "checking": "Buscando actualizaciones...",
       "checkFailed": "Error al buscar actualizaciones",
@@ -238,17 +277,22 @@
       "releaseNotes": "Notas de la versión",
       "download": "Descargar actualización",
       "downloading": "Descargando...",
+      "downloadAction": "Descargar",
+      "downloadingAction": "Descargando…",
       "downloadFailed": "Error al descargar actualización",
       "downloadComplete": "Descarga completada",
+      "downloaded": "Descargado",
+      "downloadProgress": "Progreso de descarga",
       "visitRelease": "Visitar página de lanzamiento",
       "installNow": "Instalar ahora",
       "later": "Después",
-      "latest": "Estás usando la última versión",
+      "latest": "Estás al día",
+      "gotIt": "Entendido",
       "autoCheck": "Buscar actualizaciones automáticamente",
       "autoCheckDesc": "Buscar actualizaciones al iniciar la aplicación"
     },
     "closeConfirm": {
-      "title": "Cerrar iScrcpy",
+      "title": "¿Cerrar iScrcpy?",
       "message": "¿Cómo desea cerrar iScrcpy?",
       "detail": "Minimizar a la bandeja mantendrá iScrcpy ejecutándose en segundo plano.\nCerrar terminará completamente la aplicación.",
       "minimizeToTray": "Minimizar a la bandeja",
@@ -267,6 +311,11 @@
     "edit": "Editar",
     "close": "Cerrar",
     "custom": "Personalizado"
+  },
+  "toast": {
+    "dismiss": "Descartar notificación",
+    "region": "Notificaciones",
+    "more": "{count} más"
   },
   "tray": {
     "showWindow": "Mostrar ventana",

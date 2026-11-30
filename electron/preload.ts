@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
-import type { ElectronAPI } from "../src/types/electron";
+import type { ElectronAPI, DeviceInfo } from "../src/types/electron";
 
 // Type for IPC listener callbacks
 type IpcCallback = (event: IpcRendererEvent, ...args: any[]) => void;
@@ -130,8 +130,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
     removeListener("camera-exit");
   },
 
-  // Listen for device change events
-  onDeviceChange: (callback: (event: any, data: { type: string; device: any }) => void) => {
+  // Listen for device change events (tracker add/change/remove; event arg is always null)
+  onDeviceChange: (callback: (event: any, data: { type: "add" | "change" | "remove"; device: DeviceInfo }) => void) => {
     return createListener("device-change", (data) => callback(null, data));
   },
   removeDeviceChangeListener: () => {

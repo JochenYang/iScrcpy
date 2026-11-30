@@ -1,5 +1,8 @@
-import { X, Minus, LogOut, Loader2 } from "lucide-react";
+import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Button } from "@/components/motion/button/base";
+import { Loader } from "@/components/motion/loader";
+import { MorphingModal } from "@/components/motion/morphing-modal";
 
 interface CloseConfirmDialogProps {
   open: boolean;
@@ -18,198 +21,63 @@ export default function CloseConfirmDialog({
 }: CloseConfirmDialogProps) {
   const { t } = useTranslation();
 
-  if (!open) return null;
-
-  const overlayStyle: React.CSSProperties = {
-    position: "fixed",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: "rgba(0, 0, 0, 0.5)",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    zIndex: 9999,
-  };
-
-  const dialogStyle: React.CSSProperties = {
-    backgroundColor: "var(--surface)",
-    borderRadius: "12px",
-    boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.25)",
-    width: "360px",
-    maxWidth: "90vw",
-    overflow: "hidden",
-  };
-
-  const headerStyle: React.CSSProperties = {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: "12px 16px",
-    borderBottom: "1px solid var(--border-color)",
-    backgroundColor: "var(--surface-light)",
-  };
-
-  const titleStyle: React.CSSProperties = {
-    display: "flex",
-    alignItems: "center",
-    gap: "8px",
-    fontSize: "16px",
-    fontWeight: 600,
-    color: "var(--on-surface)",
-  };
-
-  const contentStyle: React.CSSProperties = {
-    padding: "20px",
-  };
-
-  const messageStyle: React.CSSProperties = {
-    fontSize: "15px",
-    fontWeight: 500,
-    color: "var(--on-surface)",
-    marginBottom: "8px",
-  };
-
-  const detailStyle: React.CSSProperties = {
-    fontSize: "13px",
-    color: "var(--on-surface-variant)",
-    marginBottom: "20px",
-    lineHeight: 1.5,
-  };
-
-  const buttonContainerStyle: React.CSSProperties = {
-    display: "flex",
-    flexDirection: "column",
-    gap: "10px",
-  };
-
-  const baseButtonStyle: React.CSSProperties = {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: "8px",
-    width: "100%",
-    padding: "10px 16px",
-    fontSize: "14px",
-    fontWeight: 500,
-    borderRadius: "8px",
-    border: "none",
-    cursor: isQuitting ? "default" : "pointer",
-    transition: "background-color 0.15s ease",
-  };
-
-  const minimizeStyle: React.CSSProperties = {
-    ...baseButtonStyle,
-    backgroundColor: "var(--primary)",
-    color: "var(--primary-foreground)",
-    opacity: isQuitting ? 0.5 : 1,
-  };
-
-  const quitStyle: React.CSSProperties = {
-    ...baseButtonStyle,
-    backgroundColor: "var(--destructive)",
-    color: "var(--destructive-foreground)",
-    opacity: isQuitting ? 0.5 : 1,
-  };
-
-  const cancelStyle: React.CSSProperties = {
-    ...baseButtonStyle,
-    backgroundColor: "var(--surface-light)",
-    color: "var(--on-surface)",
-    opacity: isQuitting ? 0.5 : 1,
-  };
-
   return (
-    <div style={overlayStyle} onClick={onClose}>
-      <div style={dialogStyle} onClick={(e) => e.stopPropagation()}>
-        {/* Header */}
-        <div style={headerStyle}>
-          <h2 style={titleStyle}>
-            <X size={18} style={{ color: "var(--on-surface-variant)" }} />
+    <MorphingModal
+      viewId={open ? "close-confirm" : null}
+      onClose={onClose}
+      placement="center"
+      ariaLabel={t("settings.closeConfirm.title")}
+      labels={{ close: t("common.close") }}
+      className="max-w-md"
+    >
+      <div className="flex flex-col">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-base font-medium text-foreground">
             {t("settings.closeConfirm.title")}
           </h2>
+          <button
+            type="button"
+            aria-label={t("common.close")}
+            onClick={onClose}
+            disabled={isQuitting}
+            className="inline-flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.06] disabled:pointer-events-none disabled:opacity-50"
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
         </div>
 
-        {/* Content */}
-        <div style={contentStyle}>
-          {isQuitting ? (
-            <>
-              <div style={{ textAlign: "center", padding: "20px 0" }}>
-                <Loader2
-                  size={48}
-                  style={{
-                    color: "var(--primary)",
-                    animation: "spin 1s linear infinite",
-                    marginBottom: "16px",
-                  }}
-                />
-                <p style={messageStyle}>
-                  {t("settings.closeConfirm.terminating")}
-                </p>
-                <p style={detailStyle}>
-                  {t("settings.closeConfirm.terminatingDesc")}
-                </p>
-              </div>
-            </>
-          ) : (
-            <>
-              <p style={messageStyle}>
-                {t("settings.closeConfirm.message")}
-              </p>
-              <p style={detailStyle}>
-                {t("settings.closeConfirm.detail")}
-              </p>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          {isQuitting
+            ? t("settings.closeConfirm.terminatingDesc")
+            : t("settings.closeConfirm.detail")}
+        </p>
 
-              {/* Action Buttons */}
-              <div style={buttonContainerStyle}>
-                <button
-                  style={minimizeStyle}
-                  onClick={onMinimizeToTray}
-                  disabled={isQuitting}
-                  onMouseOver={(e) =>
-                    !isQuitting && (e.currentTarget.style.backgroundColor = "var(--primary-hover)")
-                  }
-                  onMouseOut={(e) =>
-                    !isQuitting && (e.currentTarget.style.backgroundColor = "var(--primary)")
-                  }
-                >
-                  <Minus size={16} />
-                  {t("settings.closeConfirm.minimizeToTray")}
-                </button>
-                <button
-                  style={quitStyle}
-                  onClick={onQuit}
-                  disabled={isQuitting}
-                  onMouseOver={(e) =>
-                    !isQuitting &&
-                    (e.currentTarget.style.backgroundColor = "oklch(0.6 0.2 22)")
-                  }
-                  onMouseOut={(e) =>
-                    !isQuitting && (e.currentTarget.style.backgroundColor = "var(--destructive)")
-                  }
-                >
-                  <LogOut size={16} />
-                  {t("settings.closeConfirm.quit")}
-                </button>
-                <button
-                  style={cancelStyle}
-                  onClick={onClose}
-                  disabled={isQuitting}
-                  onMouseOver={(e) =>
-                    !isQuitting && (e.currentTarget.style.backgroundColor = "var(--surface-lighter)")
-                  }
-                  onMouseOut={(e) =>
-                    !isQuitting && (e.currentTarget.style.backgroundColor = "var(--surface-light)")
-                  }
-                >
-                  {t("settings.closeConfirm.cancel")}
-                </button>
-              </div>
-            </>
-          )}
+        <div className="mt-5 flex gap-2">
+          <Button
+            variant="secondary"
+            className="flex-1 h-10"
+            onClick={onMinimizeToTray}
+            disabled={isQuitting}
+          >
+            {t("settings.closeConfirm.minimizeToTray")}
+          </Button>
+          <Button
+            variant="primary"
+            className="flex-1 h-10 bg-danger-solid text-white hover:bg-danger-solid/90"
+            onClick={onQuit}
+            disabled={isQuitting}
+          >
+            {isQuitting ? (
+              <Loader
+                size={16}
+                className="text-current"
+                label={t("settings.closeConfirm.terminating")}
+              />
+            ) : null}
+            {t("settings.closeConfirm.quit")}
+          </Button>
         </div>
       </div>
-    </div>
+    </MorphingModal>
   );
 }

@@ -22,7 +22,7 @@ const ReactRefreshRules = {
 };
 
 export default [
-  { ignores: ["dist", "dist-electron", "node_modules", "out", "app"] },
+  { ignores: ["dist", "dist-electron", "node_modules", "out", "app", "tmp"] },
   {
     files: ["**/*.{ts,tsx}"],
     languageOptions: {

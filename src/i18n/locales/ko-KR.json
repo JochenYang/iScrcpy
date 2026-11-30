@@ -10,23 +10,44 @@
     "settings": "로그",
     "about": "정보",
     "expand": "펼치기",
-    "collapse": "접기"
+    "collapse": "접기",
+    "navLabel": "주요 탐색"
+  },
+  "titlebar": {
+    "minimize": "최소화",
+    "maximize": "최대화",
+    "close": "닫기",
+    "theme": "테마 전환",
+    "sounds": "UI 사운드"
   },
   "devices": {
     "title": "기기 목록",
     "refresh": "새로고침",
+    "refreshButton": {
+      "refreshing": "새로 고치는 중",
+      "updated": "새로고침됨"
+    },
     "connectAll": "모두 연결",
     "usbDevices": "USB 기기",
     "wifiDevices": "WiFi 기기",
     "addWifiDevice": "WiFi 기기 추가",
     "connect": "미러링 시작",
     "disconnect": "미러링 중지",
-    "connecting": "미러링 중",
-    "connected": "연결됨",
-    "disconnected": "오프라인",
+    "status": {
+      "mirroring": "미러링 중",
+      "connecting": "연결 중",
+      "device": "연결됨",
+      "unauthorized": "승인되지 않음",
+      "offline": "오프라인",
+      "starting": "시작 중…"
+    },
     "enableWifi": "WiFi 활성화",
     "record": "녹화",
     "audio": "음성",
+    "muteToggle": {
+      "mute": "음소거",
+      "unmute": "음소거 해제"
+    },
     "camera": "카메라",
     "detectingDevices": "기기 감지 중...",
     "fileManager": {
@@ -51,9 +72,12 @@
       "deleteSuccess": "삭제됨",
       "deleteFailed": "삭제 실패",
       "deleteConfirm": "{{name}}을(를) 삭제하시겠습니까?",
+      "confirmDelete": "삭제 확인",
+      "deleting": "삭제 중...",
       "createFolderSuccess": "폴더가 성공적으로 생성됨",
       "createFolderFailed": "폴더 생성 실패",
-      "enterFolderName": "폴더 이름 입력"
+      "enterFolderName": "폴더 이름 입력",
+      "createFolderDesc": "현재 디렉터리에 만들 새 폴더의 이름을 입력하세요."
     },
     "installApk": {
       "title": "APK 설치",
@@ -135,6 +159,17 @@
     "cameraDesc": "대신 카메라 미러링",
     "cameraSize": "카메라 해상도",
     "cameraFps": "카메라 프레임 레이트",
+    "cameraFacing": "카메라 방향",
+    "cameraFacingAuto": "자동 (첫 번째 카메라)",
+    "cameraFacingFront": "전면",
+    "cameraFacingBack": "후면",
+    "cameraFacingExternal": "외부",
+    "videoSection": "비디오 및 오디오",
+    "windowBehavior": "창 동작",
+    "commandPreview": "명령 미리보기",
+    "copy": "복사",
+    "copied": "복사됨",
+    "browse": "찾아보기",
     "save": "설정 저장",
     "saved": "설정이 저장되었습니다"
   },
@@ -178,6 +213,9 @@
     "forward": "정방향 터널",
     "cleanup": "자동 정리",
     "cleanupDesc": "연결 해제 시 서버 자동 정리",
+    "binaries": "Scrcpy / ADB",
+    "browse": "찾아보기",
+    "defaultPath": "{{path}} (기본값)",
     "save": "설정 저장",
     "saved": "설정이 저장되었습니다"
   },
@@ -193,7 +231,8 @@
     "github": "GitHub 저장소",
     "documentation": "문서",
     "openLogsFolder": "로그 폴더 열기",
-    "description": "Scrcpy 기반 Android 화면 미러링 도구"
+    "description": "Scrcpy 기반 Android 화면 미러링 도구",
+    "versionBy": "v{{version}} by Jochen"
   },
   "statusBar": {
     "language": "언어"
@@ -226,7 +265,7 @@
     "shortcutFailed": "바로 가기 생성 실패",
     "saved": "설정이 저장되었습니다",
     "update": {
-      "title": "업데이트 확인",
+      "title": "소프트웨어 업데이트",
       "checkNow": "지금 확인",
       "checking": "업데이트 확인 중...",
       "checkFailed": "업데이트 확인 실패",
@@ -238,17 +277,22 @@
       "releaseNotes": "릴리즈 노트",
       "download": "업데이트 다운로드",
       "downloading": "다운로드 중...",
+      "downloadAction": "다운로드",
+      "downloadingAction": "다운로드 중…",
       "downloadFailed": "다운로드 실패",
       "downloadComplete": "다운로드 완료",
+      "downloaded": "다운로드됨",
+      "downloadProgress": "다운로드 진행률",
       "visitRelease": "릴리즈 페이지 방문",
       "installNow": "지금 설치",
       "later": "나중에",
-      "latest": "최신 버전을 사용 중입니다",
+      "latest": "최신 상태입니다",
+      "gotIt": "확인",
       "autoCheck": "자동 업데이트 확인",
       "autoCheckDesc": "앱 시작 시 자동으로 업데이트 확인"
     },
     "closeConfirm": {
-      "title": "iScrcpy 닫기",
+      "title": "iScrcpy를 닫으시겠습니까?",
       "message": "iScrcpy를 어떻게 닫으시겠습니까?",
       "detail": "트레이로 최소화하면 iScrcpy가 백그라운드에서 계속 실행됩니다.\n종료하면 애플리케이션이 완전히 종료됩니다.",
       "minimizeToTray": "트레이로 최소화",
@@ -267,6 +311,11 @@
     "edit": "수정",
     "close": "닫기",
     "custom": "사용자 지정"
+  },
+  "toast": {
+    "dismiss": "알림 닫기",
+    "region": "알림",
+    "more": "{count}개 더"
   },
   "tray": {
     "showWindow": "창 표시",
