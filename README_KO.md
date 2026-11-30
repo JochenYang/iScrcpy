@@ -29,11 +29,13 @@
 - **인코딩 설정**: 비디오/오디오 코덱 및 비트레이트 모드 설정
 - **서버 설정**: scrcpy 서버 경로 및 ADB 설정 관리
 - **Windows 네이티브**: 최소화/최대화/닫기 버튼이 포함된 커스텀 창
-- **다크 테마**: shadcn/ui에서 영감을 받은 모던한 다크 UI
+- **라이트/다크 테마**: 제목 표시줄에서 한 번에 전환, 원형 리빌 애니메이션, 기본은 다크
+- **인터페이스 사운드** (선택 사항, 기본 꺼짐): 토스트, 저장, 다운로드, 삭제의 피드백 사운드
 
 ## 기술 스택
 
-- **React 18** - UI 프레임워크
+- **React 19** - UI 프레임워크
+- **beUI**(shadcn 레지스트리) + **Tailwind CSS 4** + **motion** - 컴포넌트 라이브러리 및 스타일
 - **Vite 5** - 빌드 도구
 - **Electron 39** - 데스크톱 런타임
 - **TypeScript** - 타입 안전성
@@ -58,6 +60,8 @@ iScrcpy는 7개 언어를 지원합니다:
 언어는 제목 표시줄 (최소화 버튼 옆)의 언어 선택기에서 전환할 수 있습니다.
 
 ## 문서
+
+기여자 문서(아키텍처, 개발, 디자인 시스템, 계획)는 [docs/README.md](docs/README.md)를 참조하세요. 에이전트 규칙은 [AGENTS.md](AGENTS.md)에 있습니다. `doc/`에는 scrcpy 업스트림 문서가 포함되어 있습니다.
 
 7개 언어의 상세 사용자 가이드를 제공합니다:
 
@@ -120,21 +124,16 @@ iScrcpy/
 │   │       ├── fr-FR.json
 │   │       └── tr-TR.json
 │   ├── components/         # 재사용 가능한 컴포넌트
-│   │   ├── TitleBar.tsx    # 언어 선택기가 있는 제목 표시줄
-│   │   ├── Sidebar.tsx     # 탐색 사이드바
+│   │   ├── TitleBar.tsx    # 제목 표시줄: 사이드바 토글, 사운드, 테마, 언어, 창 버튼
+│   │   ├── Sidebar.tsx     # 탐색 사이드바 (beUI animated-sidebar)
 │   │   ├── DeviceCard.tsx  # 기기 카드 컴포넌트
 │   │   ├── FileManager.tsx # 파일 관리 대화상자
-│   │   ├── CloseConfirmDialog.tsx  # 닫기 확인 대화상자
-│   │   ├── UpdateDialog.tsx        # 업데이트 알림 대화상자
-│   │   └── ui/             # shadcn/ui 스타일 컴포넌트
-│   │       ├── button.tsx
-│   │       ├── card.tsx
-│   │       ├── checkbox.tsx
-│   │       ├── label.tsx
-│   │       ├── select.tsx
-│   │       ├── separator.tsx
-│   │       ├── sheet.tsx
-│   │       └── sonner.tsx
+│   │   ├── CloseConfirmDialog.tsx  # 닫기 확인
+│   │   ├── UpdateDialog.tsx        # 업데이트 알림
+│   │   ├── ToastHost.tsx   # 토스트 호스트 (beUI animated toast stack)
+│   │   └── motion/         # beUI registry 소스 (vendored, 프로젝트 패치 포함)
+│   ├── hooks/              # React 훅
+│   │   └── useDeviceEvents.ts  # 앱 수준 IPC 바인딩 + loadDevices
 │   ├── pages/              # 페이지 컴포넌트
 │   │   ├── DevicePage.tsx  # 기기 관리 페이지
 │   │   ├── DisplayPage.tsx # 표시 설정 페이지
@@ -144,17 +143,22 @@ iScrcpy/
 │   │   └── AboutPage.tsx       # 정보 페이지
 │   ├── store/              # 상태 관리 (Zustand)
 │   │   └── deviceStore.ts  # 기기 상태 저장소
-│   ├── lib/                # 유틸리티 라이브러리
-│   │   └── utils.ts        # 유틸리티 함수
-│   ├── styles/             # CSS 스타일
-│   │   └── index.css       # 글로벌 스타일
+│   ├── lib/                # beUI 헬퍼 (vendored) + 프로젝트 프로바이더
+│   │   ├── theme.tsx       # 테마 프로바이더 (클래스 기반, next-themes 대체)
+│   │   ├── ui-sounds.ts    # 인터페이스 사운드 설정 저장소
+│   │   ├── sound.tsx       # SoundProvider / useSound (beUI)
+│   │   └── …               # ease, i18n, layers, focus trap, sounds/*
+│   ├── styles/             # 디자인 토큰 전용
+│   │   └── index.css       # 토큰, @theme 매핑, beUI 유틸리티, 모션 감소
 │   ├── utils/              # 유틸리티
-│   │   └── electron.ts     # Electron API 브릿지
+│   │   ├── electron.ts     # Electron API 브릿지
+│   │   └── toast.ts        # Toast 버스 (showToast/showSuccess/showError)
 │   ├── types/              # TypeScript 타입 정의
-│   │   └── electron.d.ts   # Electron 타입 선언
+│   │   └── electron.d.ts   # Electron 타입 선언 (단일 Window.electronAPI)
 │   ├── assets/             # 정적 자산
 │   │   └── icon.png        # 애플리케이션 아이콘
 │   └── vite-env.d.ts       # Vite 타입 선언
+├── docs/                   # 프로젝트 문서 (아키텍처, 개발, 디자인 시스템, 계획)
 ├── documents/              # 사용자 가이드 (7개 언어)
 │   ├── en-US.md            # 영어 사용자 가이드
 │   ├── zh-CN.md            # 중국어 사용자 가이드
@@ -163,6 +167,8 @@ iScrcpy/
 │   ├── es-ES.md            # 스페인어 사용자 가이드
 │   ├── fr-FR.md            # 프랑스어 사용자 가이드
 │   └── tr-TR.md            # 터키어 사용자 가이드
+├── doc/                    # 저장소에 포함된 업스트림 scrcpy 문서 (참고)
+├── scripts/                # 도구 (아이콘 변환, i18n 키 검사기)
 ├── images/                 # 스크린샷 및 자산
 │   └── iScrcpy.png         # 메인 인터페이스 스크린샷
 ├── logs/                   # 애플리케이션 로그
@@ -171,7 +177,8 @@ iScrcpy/
 ├── vite.config.ts          # Vite 설정
 ├── electron.vite.config.ts # Electron Vite 설정
 ├── tsconfig.json           # TypeScript 설정
-└── forge.config.cjs        # Electron Forge 설정
+├── package.json            # electron-builder 구성 (`build` 섹션)
+└── forge.config.cjs        # 레거시 Electron Forge 구성 (유지, 릴리스에 미사용)
 ```
 
 ## 빠른 시작
@@ -278,7 +285,7 @@ export default function MyComponent() {
 ## 감사 인용
 
 - [scrcpy](https://github.com/Genymobile/scrcpy) - 놀라운 Android 미러링 도구
-- [shadcn/ui](https://ui.shadcn.com/) - UI 컴포넌트 영감
+- [beUI](https://beui.dev) 및 [shadcn/ui](https://ui.shadcn.com/) - UI 컴포넌트 및 디자인 언어
 - 모든 기여자와 번역자
 
 ## 라이선스

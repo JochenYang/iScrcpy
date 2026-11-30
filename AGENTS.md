@@ -2,6 +2,19 @@
 
 Rules for humans and AI agents working in this repository. **Project rules override personal global agent configs.**
 
+This file is the entry point: routing and hard rules only. Topic details live in the documents below and are not repeated here.
+
+## Reading order
+
+1. Project overview: `README.md` (features, quick start, project structure)
+2. Architecture facts: `docs/architecture.md` (processes, IPC contract, device-status pipeline, session lifecycle, packaging)
+3. Development & operations: `docs/development.md` (commands, verification gate, Tailwind/beUI workflow and patch checklist, i18n, release)
+4. Design system: `docs/design-system.md` (tokens, components, patterns, theme/sound policy)
+5. Current tasks: `docs/plans/` (status, work items, acceptance)
+6. Index of all documentation: `docs/README.md`
+
+Reference only: `doc/` is vendored **scrcpy upstream** documentation (tunnels, build, camera, …), not project documentation. `.devflow/` holds work records (review notes, handoffs) and is gitignored.
+
 ## What this project is
 
 iScrcpy is an **Electron + React** desktop UI around bundled **scrcpy 5.x** and ADB: device list, screen mirroring, session recording, camera source, file manager, i18n.
@@ -11,7 +24,8 @@ iScrcpy is an **Electron + React** desktop UI around bundled **scrcpy 5.x** and 
 | Main process | `electron/main.ts` |
 | Scrcpy argv builder (pure, unit-tested) | `electron/scrcpyArgs.ts` |
 | Session override merge (pure) | `electron/sessionOverrides.ts` |
-| Renderer | `src/` |
+| Renderer | `src/` (React 19, Tailwind 4, beUI) |
+| beUI vendored sources | `src/components/motion/`, `src/lib/` |
 | Bundled binaries | `app/win`, `app/mac`, `app/linux` |
 
 ## Scrcpy CLI rules (hard)
@@ -57,6 +71,19 @@ Do **not** kill then merge.
 3. Liveness checks use `isProcessRunning` (cross-platform); do not hard-code `tasklist` on the connect path.
 4. Mirror processes: `deviceProcesses`. Independent camera: `cameraProcesses`. Do not mix the maps.
 
+## UI rules (hard)
+
+1. **beUI components only** for visible controls (`src/components/motion/`). Do not introduce native `<button>`/`<input>`/`<select>` styling or a second component library.
+2. **Tailwind entry is `@import "tailwindcss"`** in `src/styles/index.css`. Never reintroduce `@tailwind base/components/utilities` (v3 directives stop scanning new files in 4.x) or a v3 `tailwind.config.js`.
+3. `src/styles/index.css` holds **tokens only** (`:root` light, `.dark` dark, `@theme inline`, beUI utilities, reduced-motion). No component CSS, no BEM classes, no hex/rgb or inline `style` in `src/pages` / `src/components` (CSS-variable objects are the only inline style allowed).
+4. `src/components/motion/**` and `src/lib/**` are **vendored beUI sources with project patches**. After `npx shadcn@latest add @beui/<slug> --overwrite`, re-apply every patch in the table in `docs/development.md` and diff `index.css` (the installer rewrites `--success`/`--warning`).
+5. No native `title=` for hover hints; use beUI `Tooltip`. `TooltipTrigger` and `DropdownMenuTrigger` cannot nest — anchor on a wrapping `<span>`.
+6. Persistent motion inside `MorphingModal`/`DropdownMenu` must be CSS keyframes; motion `repeat: Infinity` under `AnimatePresence initial={false}` never loops.
+7. Sound props are `useSoundSettings().enabled`, never a literal; sounds default off.
+8. Project is **React 19**. Do not re-add React 18 shims (`inert` string form, readonly-ref casts, `react-inert.d.ts`); beUI and `motion` target 19.
+9. Every new i18n key ships in all 7 locales and passes `node scripts/check-i18n-keys.mjs`.
+10. The project is dark by default; `:root` is light and `.dark` is dark. Keep `index.html`'s pre-paint script and `src/lib/theme.tsx` on the same `localStorage.theme` key.
+
 ## Change discipline
 
 - Prefer minimal correct diffs; do not opportunistically refactor dual packaging (forge vs electron-builder), wholesale i18n polish, or file-manager security redesigns unless the task asks for it.
@@ -68,25 +95,18 @@ Do **not** kill then merge.
 - New keys must be translated for **all** supported locales (not English-only placeholders outside `en-US`).
 - `fallbackLng` is `zh-CN` in app config; still ship proper translations per language file.
 
-## Verification (mirroring / recording / camera changes)
+## Verification
 
-Before handoff:
+The full gate (types → lint → unit tests → build → packaged checks) and the per-change matrix live in `docs/development.md`. Minimum for any handoff:
 
 ```text
-# 1) No production --record-audio argv
-rg "record-audio" electron src --glob "!**/*.md"
-
-# 2) Unit tests (real shipped modules)
-npm run test:args
-
-# 3) Bundled scrcpy help has no --record-audio
-app/win/scrcpy.exe --help   # or platform equivalent
-
-# 4) Optional static checks
-npm run lint   # note pre-existing issues if unrelated
+npx tsc --noEmit -p tsconfig.json && npx tsc --noEmit -p tsconfig.electron.json
+npm run lint        # 0 errors
+npm run test:args   # imports the real buildScrcpyArgs / session helpers
+npm run build
 ```
 
-For camera work: confirm every camera-intent path includes `video-source=camera`, and screen paths do not force camera.
+Scrcpy flag changes additionally need `app/win/scrcpy.exe --help` to list every emitted flag (no `--record-audio`, no `--tunnel-forward`). Camera work: every camera-intent path includes `video-source=camera`; screen paths do not force camera. UI changes are accepted by the user looking at the running app; production-only behaviour is checked on a packaged build.
 
 ## Common pitfalls (from past audits)
 
@@ -95,9 +115,18 @@ For camera work: confirm every camera-intent path includes `video-source=camera`
 - `loadDevices` success then a second empty poll → UI flash-offline for all devices.
 - Session recording writing `settings.display.record = true/false` → corrupts the user’s auto-record preference.
 - Killing scrcpy **before** merging session overrides → exit handler clears the Map → next toggle drops session record.
+- `npx shadcn add --overwrite` resets every patched beUI file and rewrites `index.css` tokens → re-apply the `docs/development.md` patch table before declaring an install done.
+- A dev server started before a CSS-pipeline change serves a stale Tailwind scan → restart `npm run dev`; trust `npm run build`, not HMR, for "is this class generated".
+- Diagnosing animation freezes from a hidden `BrowserWindow` or from Windows registry keys gives false positives → reproduce in a visible window with the real compiled CSS (`docs/development.md` → "Diagnosing animation problems").
 
 ## Tests
 
 - `npm run test:args` runs `electron/scrcpyArgs.test.ts` and `electron/sessionOverrides.test.ts`.
 - Tests must **import** the shipped modules; do not reimplement the builder inside the test.
 - Without a real device: arg unit tests + CLI help/grep are enough to guard unknown-option regressions; full hardware E2E is not the default gate for this repo.
+
+## Documentation maintenance
+
+- One fact, one current source (see `docs/README.md`). Update the owning document in the same change that changes the behaviour; code-only changes are incomplete.
+- New or moved documents must be registered in the reading order above and in `docs/README.md`; relative links only; delete inbound links when removing a document.
+- Do not create optional documents (ADR, runtime, archive) without real content, and do not create empty templates.

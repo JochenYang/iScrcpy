@@ -29,11 +29,13 @@
 - **编码设置**：配置视频/音频编码器和比特率模式
 - **服务器配置**：管理 scrcpy 服务器路径和 ADB 设置
 - **Windows 原生**：自定义窗口，支持最小化/最大化/关闭按钮
-- **暗色主题**：受 shadcn/ui 启发的现代化暗色 UI
+- **明暗主题**：标题栏一键切换，圆形揭示动效，默认暗色
+- **界面音效**（可选，默认关闭）：toast / 保存 / 下载 / 删除的反馈音
 
 ## 技术栈
 
-- **React 18** - UI 框架
+- **React 19** - UI 框架
+- **beUI**（shadcn registry）+ **Tailwind CSS 4** + **motion** - 组件库与样式
 - **Vite 5** - 构建工具
 - **Electron 39** - 桌面运行时
 - **TypeScript** - 类型安全
@@ -58,6 +60,8 @@ iScrcpy 支持 7 种语言：
 语言可通过标题栏（最小化按钮旁边）的语言选择器切换。
 
 ## 文档
+
+贡献者文档（架构 / 开发 / 设计系统 / 计划）见 [docs/README.md](docs/README.md)。Agent 规则见 [AGENTS.md](AGENTS.md)。`doc/` 为 scrcpy 上游文档。
 
 提供 7 种语言的详细用户指南：
 
@@ -120,21 +124,16 @@ iScrcpy/
 │   │       ├── fr-FR.json
 │   │       └── tr-TR.json
 │   ├── components/         # 可复用组件
-│   │   ├── TitleBar.tsx    # 标题栏（带语言选择器）
-│   │   ├── Sidebar.tsx     # 导航侧边栏
+│   │   ├── TitleBar.tsx    # 标题栏：侧边栏开关、音效、主题、语言、窗口按钮
+│   │   ├── Sidebar.tsx     # 导航侧边栏（beUI animated-sidebar）
 │   │   ├── DeviceCard.tsx  # 设备卡片组件
 │   │   ├── FileManager.tsx # 文件管理对话框
-│   │   ├── CloseConfirmDialog.tsx  # 关闭确认对话框
-│   │   ├── UpdateDialog.tsx        # 更新通知对话框
-│   │   └── ui/             # shadcn/ui 风格组件
-│   │       ├── button.tsx
-│   │       ├── card.tsx
-│   │       ├── checkbox.tsx
-│   │       ├── label.tsx
-│   │       ├── select.tsx
-│   │       ├── separator.tsx
-│   │       ├── sheet.tsx
-│   │       └── sonner.tsx
+│   │   ├── CloseConfirmDialog.tsx  # 关闭确认
+│   │   ├── UpdateDialog.tsx        # 更新通知
+│   │   ├── ToastHost.tsx   # Toast 容器（beUI animated toast stack）
+│   │   └── motion/         # beUI registry 源码（随仓库内置，含项目修补）
+│   ├── hooks/              # React Hooks
+│   │   └── useDeviceEvents.ts  # 应用级 IPC 绑定 + loadDevices
 │   ├── pages/              # 页面组件
 │   │   ├── DevicePage.tsx  # 设备管理页面
 │   │   ├── DisplayPage.tsx # 投屏设置页面
@@ -142,20 +141,25 @@ iScrcpy/
 │   │   ├── ServerPage.tsx      # 服务器配置页面
 │   │   ├── LogsPage.tsx        # 应用日志页面
 │   │   └── AboutPage.tsx       # 关于页面
-│   ├── store/              # 状态管理 (Zustand)
+│   ├── store/              # 状态管理（Zustand）
 │   │   └── deviceStore.ts  # 设备状态存储
-│   ├── lib/                # 工具库
-│   │   └── utils.ts        # 工具函数
-│   ├── styles/             # CSS 样式
-│   │   └── index.css       # 全局样式
+│   ├── lib/                # beUI 辅助库（随仓库内置）+ 项目 Provider
+│   │   ├── theme.tsx       # 主题 Provider（基于 class，替代 next-themes）
+│   │   ├── ui-sounds.ts    # 界面音效设置存储
+│   │   ├── sound.tsx       # SoundProvider / useSound（beUI）
+│   │   └── …               # ease、i18n、layers、focus trap、sounds/*
+│   ├── styles/             # 仅设计令牌
+│   │   └── index.css       # 令牌、@theme 映射、beUI 工具类、减少动效
 │   ├── utils/              # 工具函数
-│   │   └── electron.ts     # Electron API 桥接
+│   │   ├── electron.ts     # Electron API 桥接
+│   │   └── toast.ts        # Toast 总线（showToast/showSuccess/showError）
 │   ├── types/              # TypeScript 类型定义
-│   │   └── electron.d.ts   # Electron 类型声明
+│   │   └── electron.d.ts   # Electron 类型声明（单一 Window.electronAPI）
 │   ├── assets/             # 静态资源
 │   │   └── icon.png        # 应用图标
 │   └── vite-env.d.ts       # Vite 类型声明
-├── documents/              # 用户文档（7种语言）
+├── docs/                   # 项目文档（架构、开发、设计系统、计划）
+├── documents/              # 用户文档（7 种语言）
 │   ├── en-US.md            # 英文用户指南
 │   ├── zh-CN.md            # 中文用户指南
 │   ├── ja-JP.md            # 日语用户指南
@@ -163,6 +167,8 @@ iScrcpy/
 │   ├── es-ES.md            # 西班牙语用户指南
 │   ├── fr-FR.md            # 法语用户指南
 │   └── tr-TR.md            # 土耳其语用户指南
+├── doc/                    # 随仓库内置的上游 scrcpy 文档（参考）
+├── scripts/                # 工具脚本（图标转换、i18n key 检查）
 ├── images/                 # 截图资源
 │   └── iScrcpy.png         # 主界面截图
 ├── logs/                   # 应用日志
@@ -171,7 +177,8 @@ iScrcpy/
 ├── vite.config.ts          # Vite 配置
 ├── electron.vite.config.ts # Electron Vite 配置
 ├── tsconfig.json           # TypeScript 配置
-└── forge.config.cjs        # Electron Forge 配置
+├── package.json            # electron-builder 配置（`build` 部分）
+└── forge.config.cjs        # 旧版 Electron Forge 配置（保留，不用于发布）
 ```
 
 ## 快速开始
@@ -278,7 +285,7 @@ export default function MyComponent() {
 ## 致谢
 
 - [scrcpy](https://github.com/Genymobile/scrcpy) - 优秀的 Android 投屏工具
-- [shadcn/ui](https://ui.shadcn.com/) - UI 组件灵感来源
+- [beUI](https://beui.dev) 与 [shadcn/ui](https://ui.shadcn.com/) - UI 组件与设计语言
 - 所有贡献者和翻译者
 
 ## 许可证

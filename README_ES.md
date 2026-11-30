@@ -29,11 +29,13 @@
 - **Configuración de codificación**: Configurar códecs de video/audio y modo de bitrate
 - **Configuración del servidor**: Gestionar rutas del servidor scrcpy y configuración ADB
 - **Nativo de Windows**: Ventana personalizada con botones de minimizar/maximizar/cerrar
-- **Tema oscuro**: UI moderna oscura inspirada en shadcn/ui
+- **Temas claro y oscuro**: Cambio desde la barra de título con una revelación circular; oscuro por defecto
+- **Sonidos de interfaz** (opcional, desactivados por defecto): sonidos de respuesta para toasts, guardados, descargas y eliminaciones
 
 ## Pila tecnológica
 
-- **React 18** - Framework de interfaz de usuario
+- **React 19** - Framework de interfaz de usuario
+- **beUI** (registro de shadcn) + **Tailwind CSS 4** + **motion** - Biblioteca de componentes y estilos
 - **Vite 5** - Herramienta de construcción
 - **Electron 39** - Runtime de escritorio
 - **TypeScript** - Seguridad de tipos
@@ -58,6 +60,8 @@ iScrcpy está disponible en 7 idiomas:
 El idioma se puede cambiar desde el selector de idioma en la barra de título (junto al botón de minimizar).
 
 ## Documentación
+
+Documentación para contribuidores (arquitectura, desarrollo, sistema de diseño, planes): [docs/README.md](docs/README.md). Reglas para agentes: [AGENTS.md](AGENTS.md). `doc/` contiene la documentación upstream de scrcpy.
 
 Guías de usuario detalladas disponibles en 7 idiomas:
 
@@ -120,21 +124,16 @@ iScrcpy/
 │   │       ├── fr-FR.json
 │   │       └── tr-TR.json
 │   ├── components/         # Componentes reutilizables
-│   │   ├── TitleBar.tsx    # Barra de título con selector de idioma
-│   │   ├── Sidebar.tsx     # Barra lateral de navegación
+│   │   ├── TitleBar.tsx    # Barra de título: alternar barra lateral, sonidos, tema, idioma, botones de ventana
+│   │   ├── Sidebar.tsx     # Barra lateral de navegación (beUI animated-sidebar)
 │   │   ├── DeviceCard.tsx  # Componente de tarjeta de dispositivo
 │   │   ├── FileManager.tsx # Diálogo de gestión de archivos
-│   │   ├── CloseConfirmDialog.tsx  # Diálogo de confirmación de cierre
-│   │   ├── UpdateDialog.tsx        # Diálogo de notificación de actualización
-│   │   └── ui/             # Componentes estilo shadcn/ui
-│   │       ├── button.tsx
-│   │       ├── card.tsx
-│   │       ├── checkbox.tsx
-│   │       ├── label.tsx
-│   │       ├── select.tsx
-│   │       ├── separator.tsx
-│   │       ├── sheet.tsx
-│   │       └── sonner.tsx
+│   │   ├── CloseConfirmDialog.tsx  # Confirmación de cierre
+│   │   ├── UpdateDialog.tsx        # Notificación de actualización
+│   │   ├── ToastHost.tsx   # Contenedor de toasts (beUI animated toast stack)
+│   │   └── motion/         # Fuentes del registro beUI (incluidas en el repositorio, con parches del proyecto)
+│   ├── hooks/              # Hooks de React
+│   │   └── useDeviceEvents.ts  # Enlaces IPC a nivel de aplicación + loadDevices
 │   ├── pages/              # Componentes de página
 │   │   ├── DevicePage.tsx  # Página de gestión de dispositivos
 │   │   ├── DisplayPage.tsx # Página de configuración de pantalla
@@ -144,17 +143,22 @@ iScrcpy/
 │   │   └── AboutPage.tsx       # Página de acerca de
 │   ├── store/              # Gestión de estado (Zustand)
 │   │   └── deviceStore.ts  # Almacén de estado del dispositivo
-│   ├── lib/                # Bibliotecas de utilidades
-│   │   └── utils.ts        # Funciones de utilidad
-│   ├── styles/             # Estilos CSS
-│   │   └── index.css       # Estilos globales
+│   ├── lib/                # Utilidades de beUI (incluidas) + proveedores del proyecto
+│   │   ├── theme.tsx       # Proveedor de tema (basado en clases, reemplaza next-themes)
+│   │   ├── ui-sounds.ts    # Almacén de ajustes de sonidos de interfaz
+│   │   ├── sound.tsx       # SoundProvider / useSound (beUI)
+│   │   └── …               # ease, i18n, layers, focus trap, sounds/*
+│   ├── styles/             # Solo tokens de diseño
+│   │   └── index.css       # Tokens, mapeo @theme, utilidades beUI, movimiento reducido
 │   ├── utils/              # Utilidades
-│   │   └── electron.ts     # Puente de API de Electron
+│   │   ├── electron.ts     # Puente de API de Electron
+│   │   └── toast.ts        # Bus de toasts (showToast/showSuccess/showError)
 │   ├── types/              # Definiciones de tipo TypeScript
-│   │   └── electron.d.ts   # Declaraciones de tipo de Electron
+│   │   └── electron.d.ts   # Declaraciones de tipo de Electron (único Window.electronAPI)
 │   ├── assets/             # Activos estáticos
 │   │   └── icon.png        # Icono de la aplicación
 │   └── vite-env.d.ts       # Declaraciones de tipo de Vite
+├── docs/                   # Documentación del proyecto (arquitectura, desarrollo, sistema de diseño, planes)
 ├── documents/              # Documentación de usuario (7 idiomas)
 │   ├── en-US.md            # Guía de usuario en inglés
 │   ├── zh-CN.md            # Guía de usuario en chino
@@ -163,6 +167,8 @@ iScrcpy/
 │   ├── es-ES.md            # Guía de usuario en español
 │   ├── fr-FR.md            # Guía de usuario en francés
 │   └── tr-TR.md            # Guía de usuario en turco
+├── doc/                    # Documentación upstream de scrcpy incluida (referencia)
+├── scripts/                # Herramientas (conversión de iconos, comprobador de claves i18n)
 ├── images/                 # Capturas de pantalla y activos
 │   └── iScrcpy.png         # Captura de pantalla de la interfaz principal
 ├── logs/                   # Registros de la aplicación
@@ -171,7 +177,8 @@ iScrcpy/
 ├── vite.config.ts          # Configuración de Vite
 ├── electron.vite.config.ts # Configuración de Electron Vite
 ├── tsconfig.json           # Configuración de TypeScript
-└── forge.config.cjs        # Configuración de Electron Forge
+├── package.json            # Configuración de electron-builder (sección `build`)
+└── forge.config.cjs        # Configuración heredada de Electron Forge (conservada, no se usa para releases)
 ```
 
 ## Inicio rápido
@@ -278,7 +285,7 @@ export default function MyComponent() {
 ## Agradecimientos
 
 - [scrcpy](https://github.com/Genymobile/scrcpy) - La increíble herramienta de duplicación de Android
-- [shadcn/ui](https://ui.shadcn.com/) - Inspiración para componentes de interfaz de usuario
+- [beUI](https://beui.dev) y [shadcn/ui](https://ui.shadcn.com/) - Componentes de UI y lenguaje de diseño
 - Todos los contribuidores y traductores
 
 ## Licencia

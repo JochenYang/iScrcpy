@@ -32,7 +32,6 @@ settings.json
 # Temp
 temp/
 tmp/
-doc/
 repo
 
 # Session files (auto-generated, not needed in repo)
@@ -49,3 +48,6 @@ events.jsonl
 # Local config (workspace-specific)
 config.json
 labels/
+
+# dev-workflow task handoff (plans live in docs/plans/)
+.devflow/

@@ -29,11 +29,13 @@
 - **Kodlama Ayarları**: Video/audio codec ve bit hızı modu yapılandırma
 - **Sunucu Yapılandırması**: scrcpy sunucu yolları ve ADB ayarlarını yönetme
 - **Windows Yerel**: Küçült/büyüt/kapat düğmeleriyle özel pencere
-- **Koyu Tema**: shadcn/ui ilhamlı modern koyu arayüz
+- **Açık ve Koyu Temalar**: Başlık çubuğundan tek tıkla geçiş, dairesel ortaya çıkma animasyonu, varsayılan koyu
+- **Arayüz Sesleri** (isteğe bağlı, varsayılan kapalı): toast, kaydetme, indirme ve silme için geri bildirim sesleri
 
 ## Teknoloji Yığını
 
-- **React 18** - Arayüz çerçevesi
+- **React 19** - Arayüz çerçevesi
+- **beUI** (shadcn kayıt defteri) + **Tailwind CSS 4** + **motion** - Bileşen kütüphanesi ve stil
 - **Vite 5** - Derleme aracı
 - **Electron 39** - Masaüstü çalışma zamanı
 - **TypeScript** - Tip güvenliği
@@ -58,6 +60,8 @@ iScrcpy 7 dilde mevcuttur:
 Dil, başlık çubuğundaki (küçült düğmesinin yanındaki) dil seçicisinden değiştirilebilir.
 
 ## Dokümantasyon
+
+Katkıda bulunanlar için dokümantasyon (mimari, geliştirme, tasarım sistemi, planlar): [docs/README.md](docs/README.md). Ajan kuralları: [AGENTS.md](AGENTS.md). `doc/` scrcpy üst kaynak dokümantasyonunu içerir.
 
 7 dilde detaylı kullanıcı kılavuzları mevcuttur:
 
@@ -120,21 +124,16 @@ iScrcpy/
 │   │       ├── fr-FR.json
 │   │       └── tr-TR.json
 │   ├── components/         # Yeniden kullanılabilir bileşenler
-│   │   ├── TitleBar.tsx    # Dil seçicili başlık çubuğu
-│   │   ├── Sidebar.tsx     # Gezinme yan çubuğu
+│   │   ├── TitleBar.tsx    # Başlık çubuğu: yan çubuk geçişi, sesler, tema, dil, pencere düğmeleri
+│   │   ├── Sidebar.tsx     # Gezinme yan çubuğu (beUI animated-sidebar)
 │   │   ├── DeviceCard.tsx  # Cihaz kartı bileşeni
 │   │   ├── FileManager.tsx # Dosya yönetimi dialogu
-│   │   ├── CloseConfirmDialog.tsx  # Kapatma onay dialogu
-│   │   ├── UpdateDialog.tsx        # Güncelleme bildirim dialogu
-│   │   └── ui/             # shadcn/ui tarzı bileşenler
-│   │       ├── button.tsx
-│   │       ├── card.tsx
-│   │       ├── checkbox.tsx
-│   │       ├── label.tsx
-│   │       ├── select.tsx
-│   │       ├── separator.tsx
-│   │       ├── sheet.tsx
-│   │       └── sonner.tsx
+│   │   ├── CloseConfirmDialog.tsx  # Kapatma onayı
+│   │   ├── UpdateDialog.tsx        # Güncelleme bildirimi
+│   │   ├── ToastHost.tsx   # Toast kapsayıcısı (beUI animated toast stack)
+│   │   └── motion/         # beUI registry kaynakları (depoya dahil, proje yamalı)
+│   ├── hooks/              # React hook'ları
+│   │   └── useDeviceEvents.ts  # Uygulama düzeyi IPC bağlamaları + loadDevices
 │   ├── pages/              # Sayfa bileşenleri
 │   │   ├── DevicePage.tsx  # Cihaz yönetimi sayfası
 │   │   ├── DisplayPage.tsx # Görüntü ayarları sayfası
@@ -144,17 +143,22 @@ iScrcpy/
 │   │   └── AboutPage.tsx       # Hakkında sayfası
 │   ├── store/              # Durum yönetimi (Zustand)
 │   │   └── deviceStore.ts  # Cihaz durumu deposu
-│   ├── lib/                # Yardımcı kütüphaneler
-│   │   └── utils.ts        # Yardımcı fonksiyonlar
-│   ├── styles/             # CSS stilleri
-│   │   └── index.css       # Genel stiller
+│   ├── lib/                # beUI yardımcıları (depoya dahil) + proje sağlayıcıları
+│   │   ├── theme.tsx       # Tema sağlayıcısı (sınıf tabanlı, next-themes yerine)
+│   │   ├── ui-sounds.ts    # Arayüz sesleri ayar deposu
+│   │   ├── sound.tsx       # SoundProvider / useSound (beUI)
+│   │   └── …               # ease, i18n, layers, focus trap, sounds/*
+│   ├── styles/             # Yalnızca tasarım belirteçleri
+│   │   └── index.css       # Belirteçler, @theme eşlemesi, beUI yardımcıları, azaltılmış hareket
 │   ├── utils/              # Yardımcı programlar
-│   │   └── electron.ts     - Electron API köprüsü
+│   │   ├── electron.ts     # Electron API köprüsü
+│   │   └── toast.ts        # Toast veriyolu (showToast/showSuccess/showError)
 │   ├── types/              # TypeScript tip tanımları
-│   │   └── electron.d.ts   # Electron tip bildirimleri
+│   │   └── electron.d.ts   # Electron tip bildirimleri (tek Window.electronAPI)
 │   ├── assets/             # Statik varlıklar
 │   │   └── icon.png        # Uygulama simgesi
 │   └── vite-env.d.ts       # Vite tip bildirimleri
+├── docs/                   # Proje dokümantasyonu (mimari, geliştirme, tasarım sistemi, planlar)
 ├── documents/              # Kullanıcı dokümantasyonu (7 dil)
 │   ├── en-US.md            # İngilizce kullanıcı kılavuzu
 │   ├── zh-CN.md            # Çince kullanıcı kılavuzu
@@ -163,6 +167,8 @@ iScrcpy/
 │   ├── es-ES.md            # İspanyolca kullanıcı kılavuzu
 │   ├── fr-FR.md            # Fransızca kullanıcı kılavuzu
 │   └── tr-TR.md            # Türkçe kullanıcı kılavuzu
+├── doc/                    # Depoya dahil edilmiş scrcpy üst kaynak dokümantasyonu (referans)
+├── scripts/                # Araçlar (simge dönüştürme, i18n anahtar denetleyicisi)
 ├── images/                 # Ekran görüntüleri ve varlıklar
 │   └── iScrcpy.png         # Ana arayüz ekran görüntüsü
 ├── logs/                   # Uygulama günlükleri
@@ -171,7 +177,8 @@ iScrcpy/
 ├── vite.config.ts          # Vite yapılandırması
 ├── electron.vite.config.ts # Electron Vite yapılandırması
 ├── tsconfig.json           # TypeScript yapılandırması
-└── forge.config.cjs        # Electron Forge yapılandırması
+├── package.json            # electron-builder yapılandırması (`build` bölümü)
+└── forge.config.cjs        # Eski Electron Forge yapılandırması (korunuyor, sürümlerde kullanılmıyor)
 ```
 
 ## Hızlı Başlangıç
@@ -278,7 +285,7 @@ Katkılarınız memnuniyetle karşılanır! Lütfen Pull Request göndermekten �
 ## Teşekkürler
 
 - [scrcpy](https://github.com/Genymobile/scrcpy) - Harika Android yansıtma aracı
-- [shadcn/ui](https://ui.shadcn.com/) - Arayüz bileşenleri ilham kaynağı
+- [beUI](https://beui.dev) ve [shadcn/ui](https://ui.shadcn.com/) - Arayüz bileşenleri ve tasarım dili
 - Tüm katkıda bulunanlar ve çevirmenler
 
 ## Lisans

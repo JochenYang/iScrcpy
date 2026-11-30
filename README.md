@@ -29,11 +29,13 @@
 - **Encoding Settings**: Configure video/audio codecs and bitrate mode
 - **Server Configuration**: Manage scrcpy server paths and ADB settings
 - **Windows Native**: Custom window with minimize/maximize/close buttons
-- **Dark Theme**: Modern dark UI inspired by shadcn/ui
+- **Light & Dark Themes**: Switchable in the title bar with a circular reveal; dark by default
+- **Interface Sounds** (optional, off by default): feedback sounds for toasts, saves, downloads and deletes
 
 ## Tech Stack
 
-- **React 18** - UI framework
+- **React 19** - UI framework
+- **beUI** (shadcn registry) + **Tailwind CSS 4** + **motion** - Component library and styling
 - **Vite 5** - Build tool
 - **Electron 39** - Desktop runtime
 - **TypeScript** - Type safety
@@ -58,6 +60,8 @@ iScrcpy is available in 7 languages:
 Language can be switched from the language selector in the title bar (next to minimize button).
 
 ## Documentation
+
+Contributor documentation (architecture, development, design system, plans): [docs/README.md](docs/README.md). Agent rules: [AGENTS.md](AGENTS.md). `doc/` contains the vendored upstream scrcpy documentation.
 
 Comprehensive user guides are available in 7 languages:
 
@@ -120,21 +124,16 @@ iScrcpy/
 │   │       ├── fr-FR.json
 │   │       └── tr-TR.json
 │   ├── components/         # Reusable components
-│   │   ├── TitleBar.tsx    # Title bar with language selector
-│   │   ├── Sidebar.tsx     # Navigation sidebar
+│   │   ├── TitleBar.tsx    # Title bar: sidebar toggle, sounds, theme, language, window buttons
+│   │   ├── Sidebar.tsx     # Navigation sidebar (beUI animated-sidebar)
 │   │   ├── DeviceCard.tsx  # Device card component
 │   │   ├── FileManager.tsx # File management dialog
 │   │   ├── CloseConfirmDialog.tsx  # Close confirmation
 │   │   ├── UpdateDialog.tsx        # Update notification
-│   │   └── ui/             # shadcn/ui style components
-│   │       ├── button.tsx
-│   │       ├── card.tsx
-│   │       ├── checkbox.tsx
-│   │       ├── label.tsx
-│   │       ├── select.tsx
-│   │       ├── separator.tsx
-│   │       ├── sheet.tsx
-│   │       └── sonner.tsx
+│   │   ├── ToastHost.tsx   # Toast host (beUI animated toast stack)
+│   │   └── motion/         # beUI registry sources (vendored, project-patched)
+│   ├── hooks/              # React hooks
+│   │   └── useDeviceEvents.ts  # App-level IPC bindings + loadDevices
 │   ├── pages/              # Page components
 │   │   ├── DevicePage.tsx  # Device management page
 │   │   ├── DisplayPage.tsx # Display settings page
@@ -144,17 +143,22 @@ iScrcpy/
 │   │   └── AboutPage.tsx       # About page
 │   ├── store/              # State management (Zustand)
 │   │   └── deviceStore.ts  # Device state store
-│   ├── lib/                # Utility libraries
-│   │   └── utils.ts        # Utility functions
-│   ├── styles/             # CSS styles
-│   │   └── index.css       # Global styles
+│   ├── lib/                # beUI helpers (vendored) + project providers
+│   │   ├── theme.tsx       # Theme provider (class-based, replaces next-themes)
+│   │   ├── ui-sounds.ts    # Interface-sounds setting store
+│   │   ├── sound.tsx       # SoundProvider / useSound (beUI)
+│   │   └── …               # ease, i18n, layers, focus trap, sounds/*
+│   ├── styles/             # Design tokens only
+│   │   └── index.css       # Tokens, @theme mapping, beUI utilities, reduced-motion
 │   ├── utils/              # Utilities
-│   │   └── electron.ts     # Electron API bridge
+│   │   ├── electron.ts     # Electron API bridge
+│   │   └── toast.ts        # Toast bus (showToast/showSuccess/showError)
 │   ├── types/              # TypeScript type definitions
-│   │   └── electron.d.ts   # Electron type declarations
+│   │   └── electron.d.ts   # Electron type declarations (single Window.electronAPI)
 │   ├── assets/             # Static assets
 │   │   └── icon.png        # Application icon
 │   └── vite-env.d.ts       # Vite type declarations
+├── docs/                   # Project documentation (architecture, development, design system, plans)
 ├── documents/              # User documentation (7 languages)
 │   ├── en-US.md            # English user guide
 │   ├── zh-CN.md            # Chinese user guide
@@ -163,6 +167,8 @@ iScrcpy/
 │   ├── es-ES.md            # Spanish user guide
 │   ├── fr-FR.md            # French user guide
 │   └── tr-TR.md            # Turkish user guide
+├── doc/                    # Vendored upstream scrcpy documentation (reference)
+├── scripts/                # Tooling (icon conversion, i18n key checker)
 ├── images/                 # Screenshots and assets
 │   └── iScrcpy.png         # Main interface screenshot
 ├── logs/                   # Application logs
@@ -171,7 +177,8 @@ iScrcpy/
 ├── vite.config.ts          # Vite configuration
 ├── electron.vite.config.ts # Electron Vite configuration
 ├── tsconfig.json           # TypeScript configuration
-└── forge.config.cjs        # Electron Forge configuration
+├── package.json            # electron-builder configuration (`build` section)
+└── forge.config.cjs        # Legacy Electron Forge configuration (kept, not used for releases)
 ```
 
 ## Quick Start
@@ -278,7 +285,7 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 ## Acknowledgments
 
 - [scrcpy](https://github.com/Genymobile/scrcpy) - The amazing Android screen mirroring tool
-- [shadcn/ui](https://ui.shadcn.com/) - UI components inspiration
+- [beUI](https://beui.dev) and [shadcn/ui](https://ui.shadcn.com/) - UI components and design language
 - All contributors and translators
 
 ## License

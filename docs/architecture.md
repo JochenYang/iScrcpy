@@ -1,0 +1,99 @@
+# Architecture
+
+Current facts about how iScrcpy is put together. One source of truth for layering,
+process boundaries, IPC contracts and lifecycle rules; history lives in
+`docs/plans/` and `CHANGELOG.md`.
+
+## Stack
+
+| Layer | Choice |
+|---|---|
+| Desktop runtime | Electron 39 (main / preload / renderer) |
+| Renderer | React 19, TypeScript, Vite 5 via `electron-vite` |
+| UI | beUI (shadcn registry, source copied into `src/components/motion/` + `src/lib/`), Tailwind CSS 4, `motion` |
+| State | zustand (`persist` for device history), React context for theme / sounds |
+| Device I/O | bundled `adb` (via `@devicefarmer/adbkit` tracker + `execFile` calls) and bundled `scrcpy 5.0.1` under `app/<platform>/` |
+| Packaging | `electron-builder` (primary, `npm run dist:*`); `forge.config.cjs` is legacy and deliberately left alone |
+
+## Processes and trust boundaries
+
+```
+┌────────────── main (electron/main.ts) ──────────────┐   ┌──── preload ────┐   ┌──── renderer (src/) ────┐
+│ window + tray, IPC handlers, settings.json, logger,  │   │ contextBridge:  │   │ React app               │
+│ adbkit tracker, scrcpy/adb child processes, updater  │──▶│ `electronAPI`   │──▶│ useDeviceEvents (App)   │
+└──────────────────────────────────────────────────────┘   │ allowlist only  │   │ zustand store, pages    │
+                                                          └─────────────────┘   └─────────────────────────┘
+```
+
+- `contextIsolation: true`, `nodeIntegration: false`; renderer reaches main only through `electronAPI` (`electron/preload.ts`).
+- Every external string that reaches a child process goes through `execFile(bin, [args])` — never an `exec` template string. Device ids are additionally checked with `isValidDeviceId`; device paths with `sanitizeDevicePath` / `validateSavePath` (file manager).
+- Production builds remove the default application menu, set `webPreferences.devTools: false`, swallow DevTools chords, and only load the dev server / `openDevTools()` when `!app.isPackaged` (never from `NODE_ENV`).
+- No Content-Security-Policy is set yet (known gap, tracked in `docs/plans/`).
+
+## Device status pipeline
+
+```
+adb server ──trackDevices──▶ adbkit tracker ──add/change/remove──▶ sendDeviceChange()
+adb server ──"devices -l" (10 s poll, in-flight merged)──▶ loadDevices()            │
+                                                                                      ▼
+                                               IPC `device-change` {type, device: DeviceInfo}
+                                                                                      │
+                                                                  `useDeviceEvents()` (mounted once in App)
+                                                                                      ▼
+                                             zustand: knownDevices (history) / devices (live)
+```
+
+- `DeviceStatus` (`src/types/electron.d.ts`) is a closed union: `device | offline | unauthorized | recovery | connecting`. `"connected"` no longer exists; mirroring is a separate session array (`mirroringDevices`).
+- `sendDeviceChange` derives `type` (`usb`/`wifi`) from the id, normalizes the raw ADB state, and sends it for all three tracker events. `parseDeviceList` reports every ADB state (unknown → `offline`).
+- `loadDevices` collapses concurrent calls onto one promise; devices missing from ADB flip to `offline` after a 15 s grace window (USB jitter); bulk-offline only after retries are exhausted.
+- Persisted history is restored on startup only after validating against a fresh `adb devices -l`; the store migrates legacy `"connected"` values to `"device"`.
+
+## Session lifecycle
+
+1. `connect-device` → `buildScrcpyArgs()` (the only argv builder) → `spawn(scrcpy)` → `deviceProcesses`; `scrcpy-started` IPC.
+2. Session overrides (record / audio / camera) live in `deviceSessionOverrides` (in-memory). Any restart **must** follow: `beginIntentionalRestart` → `stopTrackedProcess({ forRestart: true })` → spawn → `endIntentionalRestart`. A plain `stopTrackedProcess` lets the exit handler clear the map.
+3. Process exit → `scrcpy-exit` / `camera-exit` IPC → renderer drops the id from `mirroringDevices` / `cameraDevices`.
+4. Reconnecting an id that already has a process stops the old one first (`forRestart: true`), so a stale monitor cannot orphan the new process.
+5. Quit: `cleanupAllProcesses` is single-flight (`cleanupPromise`); `will-quit` calls `preventDefault`, awaits cleanup, then `app.exit(0)`.
+
+## IPC contract (summary)
+
+| Domain | `invoke` channels | Events main → renderer |
+|---|---|---|
+| Devices | `adb-devices`, `connect-wifi`, `enable-tcpip`, `connect-device`, `disconnect-device`, `get-device-history`, `remove-device-history`, `clear-device-history`, `update-device-auto-connect` | `device-change` |
+| Mirror / record / camera | `start-recording`, `stop-recording`, `toggle-audio`, `toggle-camera`, `start-camera`, `stop-camera`, `get-encoders` | `scrcpy-started`, `scrcpy-exit`, `camera-exit` |
+| Files | `list-device-files`, `download-device-file`, `upload-file-to-device`, `delete-device-file`, `create-device-folder`, `install-apk` | — |
+| Settings / paths | `load-settings`, `save-settings`, `get/set-scrcpy-path`, `get/set-adb-path`, `select-file`, `select-folder`, `open-folder`, `open-logs-folder`, `open-external` | — |
+| Versions / logs | `get-version`, `get-app-version`, `get-adb-version`, `get-electron-version`, `get-chrome-version`, `get/set-log-level`, `get-log-stats`, `clear-logs` | — |
+| Update | `check-for-updates`, `download-update`, `install-update` | `download-progress` |
+| Window / app | `window-minimize/maximize/close`, `request-close-confirm`, `quit-app`, `get-current-lang-and-update-tray` | `show-close-confirm`, `quit-animation` |
+| Renderer → main (`send`) | `close-confirm-result`, `language-changed`, `set-tray-translations` | — |
+
+Types for the bridge live in `src/types/electron.d.ts` (single `Window.electronAPI` declaration; do not redeclare it in `vite-env.d.ts`).
+
+## Renderer structure
+
+| Path | Role |
+|---|---|
+| `src/App.tsx` | shell: `TitleBar`, `Sidebar` (beUI `animated-sidebar`, collapsed state owned here), `SidebarInset`, `useDeviceEvents()`, `CloseConfirmDialog`, `ToastHost` |
+| `src/hooks/useDeviceEvents.ts` | App-level IPC bindings + shared `loadDevices` |
+| `src/store/deviceStore.ts` | zustand: `knownDevices`, `devices`, session arrays (`mirroring/recording/camera/connecting`), persisted history with migration |
+| `src/pages/*` | one file per tab (devices, display, encoding, server, logs, about) |
+| `src/components/*` | `TitleBar`, `Sidebar`, `DeviceCard`, `FileManager`, dialogs, `ToastHost` |
+| `src/components/motion/**`, `src/lib/**` | **beUI registry sources** — treat as vendored third-party code with a short list of project patches (see `docs/development.md`) |
+| `src/lib/theme.tsx` | class-based theme provider (replaces next-themes); `:root` light / `.dark` dark, default dark |
+| `src/lib/ui-sounds.ts(.tsx)`, `src/lib/sound.tsx` | sound setting store + `SoundProvider` gate (sounds default **off**) |
+| `src/utils/toast.ts` → `ToastHost` | toast bus; beUI `AnimatedToastStack` at top-center |
+| `src/styles/index.css` | design tokens, `@theme inline` mapping, beUI utilities, reduced-motion — **no component CSS** |
+| `src/i18n/locales/*.json` | 7 locales; `scripts/check-i18n-keys.mjs` verifies key presence |
+
+## Packaging and update
+
+- `electron-vite build` emits `out/`; `electron-builder` packages with `app/${os}` and `icons/` as extra resources (see `package.json` `build`). Output name `${productName}-${version}-${os}-${arch}.${ext}`.
+- Updates: `version.json` (release notes in 7 locales + per-OS download URLs) is fetched by `check-for-updates`; the installer is opened via `shell.openPath` after cleanup. No signature/hash verification yet (known gap).
+- `doc/` holds vendored **scrcpy upstream** documentation (tunnels, build, camera, …); it is reference material, not project documentation.
+
+## Known constraints
+
+- beUI overlays wrap content in `AnimatePresence initial={false}`, which freezes every motion `repeat: Infinity` animation inside them. Anything that must keep moving inside a modal uses CSS keyframes (`animate-spin`); see `docs/design-system.md`.
+- `src/components/motion/**` is re-fetched by `npx shadcn add --overwrite`; the project patches there must be re-applied (checklist in `docs/development.md`).

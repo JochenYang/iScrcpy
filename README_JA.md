@@ -29,11 +29,13 @@
 - **エンコーディング設定**: ビデオ/オーディオコーデックとビットレートモードの設定
 - **サーバー設定**: scrcpy サーバーパスと ADB 設定の管理
 - **Windows ネイティブ**: 最小化/最大化/クローズボタンを備えたカスタムウィンドウ
-- **ダークテーマ**: shadcn/ui  inspired のモダンなダーク UI
+- **ライト/ダークテーマ**: タイトルバーでワンクリック切り替え、円形リビールアニメーション、デフォルトはダーク
+- **インターフェースサウンド**（オプション、デフォルトはオフ）: トースト、保存、ダウンロード、削除のフィードバック音
 
 ## 技術スタック
 
-- **React 18** - UI フレームワーク
+- **React 19** - UI フレームワーク
+- **beUI**（shadcn レジストリ）+ **Tailwind CSS 4** + **motion** - コンポーネントライブラリとスタイル
 - **Vite 5** - ビルドツール
 - **Electron 39** - デスクトップランタイム
 - **TypeScript** - 型安全
@@ -58,6 +60,8 @@ iScrcpy は 7 言語に対応:
 言語はタイトルバー（最小化ボタンの横）の言語セレクターで切り替えられます。
 
 ## ドキュメント
+
+コントリビューター向けドキュメント（アーキテクチャ、開発、デザインシステム、計画）は [docs/README.md](docs/README.md) を参照してください。エージェントルールは [AGENTS.md](AGENTS.md)。`doc/` には scrcpy 上流のドキュメントがあります。
 
 7 言語の詳細なユーザーガイドを提供:
 
@@ -120,21 +124,16 @@ iScrcpy/
 │   │       ├── fr-FR.json
 │   │       └── tr-TR.json
 │   ├── components/         # 再利用可能なコンポーネント
-│   │   ├── TitleBar.tsx    # 言語セレクター付きタイトルバー
-│   │   ├── Sidebar.tsx     # ナビゲーションサイドバー
+│   │   ├── TitleBar.tsx    # タイトルバー: サイドバー切り替え、サウンド、テーマ、言語、ウィンドウボタン
+│   │   ├── Sidebar.tsx     # ナビゲーションサイドバー（beUI animated-sidebar）
 │   │   ├── DeviceCard.tsx  # デバイスカードコンポーネント
 │   │   ├── FileManager.tsx # ファイル管理ダイアログ
-│   │   ├── CloseConfirmDialog.tsx  # 閉じる確認ダイアログ
-│   │   ├── UpdateDialog.tsx        # 更新通知ダイアログ
-│   │   └── ui/             # shadcn/ui スタイルコンポーネント
-│   │       ├── button.tsx
-│   │       ├── card.tsx
-│   │       ├── checkbox.tsx
-│   │       ├── label.tsx
-│   │       ├── select.tsx
-│   │       ├── separator.tsx
-│   │       ├── sheet.tsx
-│   │       └── sonner.tsx
+│   │   ├── CloseConfirmDialog.tsx  # 閉じる確認
+│   │   ├── UpdateDialog.tsx        # 更新通知
+│   │   ├── ToastHost.tsx   # トーストホスト（beUI animated toast stack）
+│   │   └── motion/         # beUI registry ソース（vendored、プロジェクトパッチあり）
+│   ├── hooks/              # React フック
+│   │   └── useDeviceEvents.ts  # アプリレベルの IPC バインディング + loadDevices
 │   ├── pages/              # ページコンポーネント
 │   │   ├── DevicePage.tsx  # デバイス管理ページ
 │   │   ├── DisplayPage.tsx # 表示設定ページ
@@ -144,17 +143,22 @@ iScrcpy/
 │   │   └── AboutPage.tsx       # このアプリについてページ
 │   ├── store/              # 状態管理 (Zustand)
 │   │   └── deviceStore.ts  # デバイス状態ストア
-│   ├── lib/                # ツールライブラリ
-│   │   └── utils.ts        # ツール関数
-│   ├── styles/             # CSS スタイル
-│   │   └── index.css       # グローバルスタイル
-│   ├── utils/              # ツール関数
-│   │   └── electron.ts     # Electron API ブリッジ
+│   ├── lib/                # beUI ヘルパー（vendored）+ プロジェクトプロバイダー
+│   │   ├── theme.tsx       # テーマプロバイダー（クラスベース、next-themes を置き換え）
+│   │   ├── ui-sounds.ts    # インターフェースサウンド設定ストア
+│   │   ├── sound.tsx       # SoundProvider / useSound（beUI）
+│   │   └── …               # ease、i18n、layers、focus trap、sounds/*
+│   ├── styles/             # デザイントークンのみ
+│   │   └── index.css       # トークン、@theme マッピング、beUI ユーティリティ、モーション低減
+│   ├── utils/              # ユーティリティ
+│   │   ├── electron.ts     # Electron API ブリッジ
+│   │   └── toast.ts        # Toast バス（showToast/showSuccess/showError）
 │   ├── types/              # TypeScript 型定義
-│   │   └── electron.d.ts   # Electron 型宣言
+│   │   └── electron.d.ts   # Electron 型宣言（単一の Window.electronAPI）
 │   ├── assets/             # 静的アセット
 │   │   └── icon.png        # アプリアイコン
 │   └── vite-env.d.ts       # Vite 型宣言
+├── docs/                   # プロジェクトドキュメント（アーキテクチャ、開発、デザインシステム、計画）
 ├── documents/              # ユーザーガイド（7言語）
 │   ├── en-US.md            # 英語ユーザーガイド
 │   ├── zh-CN.md            # 中国語ユーザーガイド
@@ -163,6 +167,8 @@ iScrcpy/
 │   ├── es-ES.md            # スペイン語ユーザーガイド
 │   ├── fr-FR.md            # フランス語ユーザーガイド
 │   └── tr-TR.md            # トルコ語ユーザーガイド
+├── doc/                    # 同梱の上流 scrcpy ドキュメント（参考）
+├── scripts/                # ツール（アイコン変換、i18n キーチェッカー）
 ├── images/                 # スクリーンショットとアセット
 │   └── iScrcpy.png         # メインインターフェーススクリーンショット
 ├── logs/                   # アプリログ
@@ -171,7 +177,8 @@ iScrcpy/
 ├── vite.config.ts          # Vite 設定
 ├── electron.vite.config.ts # Electron Vite 設定
 ├── tsconfig.json           # TypeScript 設定
-└── forge.config.cjs        # Electron Forge 設定
+├── package.json            # electron-builder 設定（`build` セクション）
+└── forge.config.cjs        # レガシー Electron Forge 設定（保持、リリースには未使用）
 ```
 
 ## クイックスタート
@@ -278,7 +285,7 @@ export default function MyComponent() {
 ## 謝辞
 
 - [scrcpy](https://github.com/Genymobile/scrcpy) - 優れた Android ミラーリングツール
-- [shadcn/ui](https://ui.shadcn.com/) - UI コンポーネントのインスピレーション
+- [beUI](https://beui.dev) と [shadcn/ui](https://ui.shadcn.com/) - UI コンポーネントとデザイン言語
 - すべての貢献者と翻訳者
 
 ## ライセンス

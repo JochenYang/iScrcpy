@@ -29,11 +29,13 @@
 - **Paramètres d'encodage**: Configurer les codecs vidéo/audio et le mode de bitrate
 - **Configuration du serveur**: Gérer les chemins du serveur scrcpy et les paramètres ADB
 - **Natif Windows**: Fenêtre personnalisée avec boutons réduire/agrandir/fermer
-- **Thème sombre**: IU moderne sombre inspirée de shadcn/ui
+- **Thèmes clair et sombre**: Bascule dans la barre de titre avec une révélation circulaire; sombre par défaut
+- **Sons d'interface** (facultatif, désactivés par défaut): sons de retour pour les toasts, les sauvegardes, les téléchargements et les suppressions
 
 ## Pile technologique
 
-- **React 18** - Framework d'interface utilisateur
+- **React 19** - Framework d'interface utilisateur
+- **beUI** (registre shadcn) + **Tailwind CSS 4** + **motion** - Bibliothèque de composants et styles
 - **Vite 5** - Outil de construction
 - **Electron 39** - Runtime de bureau
 - **TypeScript** - Sécurité des types
@@ -58,6 +60,8 @@ iScrcpy est disponible en 7 langues:
 La langue peut être modifiée via le sélecteur de langue dans la barre de titre (à côté du bouton réduire).
 
 ## Documentation
+
+Documentation pour les contributeurs (architecture, développement, design system, plans): [docs/README.md](docs/README.md). Règles pour les agents: [AGENTS.md](AGENTS.md). `doc/` contient la documentation upstream de scrcpy.
 
 Guides utilisateur détaillés disponibles en 7 langues:
 
@@ -120,21 +124,16 @@ iScrcpy/
 │   │       ├── fr-FR.json
 │   │       └── tr-TR.json
 │   ├── components/         # Composants réutilisables
-│   │   ├── TitleBar.tsx    # Barre de titre avec sélecteur de langue
-│   │   ├── Sidebar.tsx     # Barre latérale de navigation
+│   │   ├── TitleBar.tsx    # Barre de titre : bascule de la barre latérale, sons, thème, langue, boutons de fenêtre
+│   │   ├── Sidebar.tsx     # Barre latérale de navigation (beUI animated-sidebar)
 │   │   ├── DeviceCard.tsx  # Composant carte d'appareil
 │   │   ├── FileManager.tsx # Dialogue de gestion de fichiers
-│   │   ├── CloseConfirmDialog.tsx  # Dialogue de confirmation de fermeture
-│   │   ├── UpdateDialog.tsx        # Dialogue de notification de mise à jour
-│   │   └── ui/             # Composants style shadcn/ui
-│   │       ├── button.tsx
-│   │       ├── card.tsx
-│   │       ├── checkbox.tsx
-│   │       ├── label.tsx
-│   │       ├── select.tsx
-│   │       ├── separator.tsx
-│   │       ├── sheet.tsx
-│   │       └── sonner.tsx
+│   │   ├── CloseConfirmDialog.tsx  # Confirmation de fermeture
+│   │   ├── UpdateDialog.tsx        # Notification de mise à jour
+│   │   ├── ToastHost.tsx   # Hôte de toasts (beUI animated toast stack)
+│   │   └── motion/         # Sources du registre beUI (vendorisées, patchées pour le projet)
+│   ├── hooks/              # Hooks React
+│   │   └── useDeviceEvents.ts  # Liaisons IPC au niveau de l'application + loadDevices
 │   ├── pages/              # Composants de page
 │   │   ├── DevicePage.tsx  # Page de gestion des appareils
 │   │   ├── DisplayPage.tsx # Page de paramètres d'affichage
@@ -144,17 +143,22 @@ iScrcpy/
 │   │   └── AboutPage.tsx       # Page À propos
 │   ├── store/              # Gestion d'état (Zustand)
 │   │   └── deviceStore.ts  # Stockage d'état de l'appareil
-│   ├── lib/                # Bibliothèques utilitaires
-│   │   └── utils.ts        # Fonctions utilitaires
-│   ├── styles/             # Styles CSS
-│   │   └── index.css       # Styles globaux
+│   ├── lib/                # Utilitaires beUI (vendorisés) + fournisseurs du projet
+│   │   ├── theme.tsx       # Fournisseur de thème (basé sur les classes, remplace next-themes)
+│   │   ├── ui-sounds.ts    # Stockage des réglages de sons d'interface
+│   │   ├── sound.tsx       # SoundProvider / useSound (beUI)
+│   │   └── …               # ease, i18n, layers, focus trap, sounds/*
+│   ├── styles/             # Jetons de design uniquement
+│   │   └── index.css       # Jetons, mappage @theme, utilitaires beUI, mouvement réduit
 │   ├── utils/              # Utilitaires
-│   │   └── electron.ts     # Pont API Electron
+│   │   ├── electron.ts     # Pont API Electron
+│   │   └── toast.ts        # Bus de toasts (showToast/showSuccess/showError)
 │   ├── types/              # Définitions de type TypeScript
-│   │   └── electron.d.ts   # Déclarations de type Electron
+│   │   └── electron.d.ts   # Déclarations de type Electron (Window.electronAPI unique)
 │   ├── assets/             # Actifs statiques
 │   │   └── icon.png        # Icône de l'application
 │   └── vite-env.d.ts       # Déclarations de type Vite
+├── docs/                   # Documentation du projet (architecture, développement, design system, plans)
 ├── documents/              # Documentation utilisateur (7 langues)
 │   ├── en-US.md            # Guide utilisateur en anglais
 │   ├── zh-CN.md            # Guide utilisateur en chinois
@@ -163,6 +167,8 @@ iScrcpy/
 │   ├── es-ES.md            # Guide utilisateur en espagnol
 │   ├── fr-FR.md            # Guide utilisateur en français
 │   └── tr-TR.md            # Guide utilisateur en turc
+├── doc/                    # Documentation upstream scrcpy vendorisée (référence)
+├── scripts/                # Outillage (conversion d'icônes, vérificateur de clés i18n)
 ├── images/                 # Captures d'écran et actifs
 │   └── iScrcpy.png         # Capture d'écran de l'interface principale
 ├── logs/                   # Journaux de l'application
@@ -171,7 +177,8 @@ iScrcpy/
 ├── vite.config.ts          # Configuration Vite
 ├── electron.vite.config.ts # Configuration Electron Vite
 ├── tsconfig.json           # Configuration TypeScript
-└── forge.config.cjs        # Configuration Electron Forge
+├── package.json            # Configuration electron-builder (section `build`)
+└── forge.config.cjs        # Configuration héritée Electron Forge (conservée, non utilisée pour les releases)
 ```
 
 ## Démarrage rapide
@@ -278,7 +285,7 @@ Les contributions sont les bienvenues! N'hésitez pas à soumettre une Pull Requ
 ## Remerciements
 
 - [scrcpy](https://github.com/Genymobile/scrcpy) - L'incroyable outil de mise en miroir Android
-- [shadcn/ui](https://ui.shadcn.com/) - Inspiration pour les composants d'interface utilisateur
+- [beUI](https://beui.dev) et [shadcn/ui](https://ui.shadcn.com/) - Composants d'interface et langage de design
 - Tous les contributeurs et traducteurs
 
 ## Licence

@@ -1,0 +1,110 @@
+# Development
+
+Environment, commands, verification gates and the rules that are easy to get wrong.
+One source of truth for "how do I build, test and extend this"; architecture lives in
+`docs/architecture.md`, UI conventions in `docs/design-system.md`.
+
+## Environment
+
+- Node.js 20 LTS or newer, npm 10+.
+- Bundled `scrcpy` / `adb` live in `app/win`, `app/mac`, `app/linux` — nothing to install for them.
+- A device is **not** required for the default gate (unit tests + static checks + `scrcpy --help`). Hardware E2E is a separate, explicitly requested step.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | `electron-vite dev` — renderer on `http://localhost:5173`, DevTools open |
+| `npm run build` | `electron-vite build` → `out/` |
+| `npm run lint` | ESLint flat config; **errors block**, warnings are pre-existing |
+| `npm run test:args` | `electron/scrcpyArgs.test.ts` + `electron/sessionOverrides.test.ts` (import the real modules) |
+| `npx tsc --noEmit -p tsconfig.json` | renderer + preload types |
+| `npx tsc --noEmit -p tsconfig.electron.json` | main process types |
+| `npm run dist:win` / `dist:mac` / `dist:linux` / `dist:all` | `electron-builder` packages (`forge.config.cjs` is legacy; leave it) |
+| `npm run generate-icons` | `scripts/convert-icon.mjs` |
+| `node scripts/check-i18n-keys.mjs <key...>` | verifies every listed i18n key exists in all 7 locales |
+
+Restart `npm run dev` after changing `src/styles/index.css` or adding a component
+directory: Vite HMR pushes new TSX but not a re-scanned Tailwind sheet, so a stale
+dev server shows unstyled components even though `npm run build` is correct.
+
+## Verification gate (before handoff)
+
+Run in this order; the first failure stops the chain:
+
+1. `npx tsc --noEmit -p tsconfig.json && npx tsc --noEmit -p tsconfig.electron.json`
+2. `npm run lint` (0 errors)
+3. `npm run test:args`
+4. `npm run build`
+5. Scrcpy flag changes only: `app/win/scrcpy.exe --help` must list every flag you emit; for risky flags run `scrcpy --that-flag` and confirm it is not `unknown option`.
+6. UI changes: the user looks at the running app. Production-only behaviour (menu removal, `devTools: false`, DevTools chords) is verified with a packaged build — `app.isPackaged` is `false` under `electron .`.
+
+Packaging note: `electron-builder` extracts its `winCodeSign` cache with 7-Zip and needs **Windows symlink privilege** (the archive contains macOS dylib symlinks). Enable Developer Mode or run `npm run dist:win` once from an elevated terminal; later builds work unelevated once the cache exists.
+
+Hard rules for scrcpy argv, session state, device status and process lifecycle are in
+the repository root `AGENTS.md`; they are not repeated here.
+
+## Tailwind 4 and `index.css`
+
+- The stylesheet **must** start with `@import "tailwindcss";` (+ `@import "tw-animate-css";`). The legacy `@tailwind base/components/utilities` directives only generate classes for files that existed when the server started — new components render unstyled. `@source` does not fix that setup.
+- `src/styles/index.css` holds **only** tokens (`:root` light, `.dark` dark), `@theme inline` mapping to the shadcn semantic names beUI uses, a few globals (body font, scrollbar), beUI `@utility` blocks and the `prefers-reduced-motion` rule. Component styling lives in Tailwind classes.
+- Never add hand-written BEM classes, hex/rgb literals or inline `style` in `src/pages` / `src/components` (inline style is allowed only for CSS-variable objects such as `--sidebar-width`). `tmp/css-inventory.mjs` (gitignored) lists which TSX files still reference classes defined in `index.css`.
+- Adding a beUI component rewrites parts of `index.css` (it appends theme variables and once glued a light-theme variable list onto another line). Diff `index.css` after every install and restore the project palette: dark `--background #181825`, `--card #1e1e2e`, `--success #4ade80`, `--warning #fbbf24`.
+
+## Theme and first paint
+
+- `index.html` carries a tiny inline script that adds `dark` to `<html>` from `localStorage.theme` (default dark) before React mounts; `src/lib/theme.tsx` keeps the class in sync afterwards. Keep both reading the same key.
+- `:root` is the light palette, `.dark` the dark one. The app is dark by default; `ThemeToggle` (beUI, `variant="circle" start="top-right"`) sits in the title bar.
+- Electron's `BrowserWindow.backgroundColor` is the dark value; it is not theme-aware.
+
+## beUI components
+
+beUI is a shadcn registry (`@beui` in `components.json`, `https://beui.dev/r/{name}.json`). Sources are copied into `src/components/motion/` and `src/lib/` — they are **vendored**, project-owned afterwards, and `npx shadcn@latest add @beui/<slug> --overwrite` will reset them.
+
+Install / update:
+
+```text
+npx shadcn@latest add @beui/<slug> --yes --overwrite
+```
+
+`--overwrite` is required because the CLI prompts interactively on existing files and, when piped, exits 0 after installing only part of the set. **After every install, re-apply the project patches** (all live in beUI-owned files) and run the gate:
+
+| File | Patch | Why |
+|---|---|---|
+| `src/components/motion/select.tsx` | `selectSound` imported from `@/lib/sounds/select` | ships with a self-import (beUI bug) |
+| `src/components/motion/animated-sidebar/menu-button.tsx` | active pill `bg-primary/15` + `text-primary`; `rounded-xl` when collapsed; `justify-center px-0` when collapsed and the label is `absolute`; no native `title` | brand tint, centred rail icon, no native tooltips |
+| `src/components/motion/animated-sidebar.tsx` (`AnimatedSidebarMenu`) | pill class read from `useAnimatedSidebarPanel()` (`rounded-xl` collapsed / `rounded-full` expanded) | hardcoded `rounded-full` ignores the collapsed rail |
+| `src/components/motion/switch.tsx` | `userInteracted` ref → `transition.layout` duration 0 until first click | async settings load otherwise slides the thumb ("drift") |
+| `src/components/motion/loader.tsx` | `reduce = false`; Spinner is a plain `<svg className="animate-spin">` | loaders are feedback; motion loops freeze inside overlays |
+| `src/components/motion/theme-toggle.tsx` | `forwardRef`; `toggle(origin)` writes `--beui-vt-origin` from click coordinates; `reduce = false`; `useTheme` from `@/lib/theme` | Tooltip wrapping, circle from the button, no next-themes |
+| `src/components/motion/mute-toggle.tsx` | `forwardRef`; `h-8 w-8` default | Tooltip wrapping, match neighbouring icon buttons |
+| `src/components/motion/status-icon.tsx` | `text-success / text-warning / text-destructive` | match badge colours |
+| `src/components/motion/download-button.tsx` | dropping arrow and drifting stripes use `animate-download-drop` / `animate-download-drift` (CSS keyframes defined in `index.css`); `STRIPE` / `DROP` / `DRIFT` constants and the `EASE_IN` import removed | motion loops freeze inside the update dialog |
+
+Conventions that are not patches but rules:
+
+- No native `title=` for hover hints — wrap with beUI `<Tooltip content side>`. `TooltipTrigger` and `DropdownMenuTrigger` both clone a ref onto their child, so they cannot nest; anchor the tooltip on a wrapping `<span className="inline-flex">`.
+- Anything that must animate continuously inside `MorphingModal` / `DropdownMenu` uses CSS keyframes; motion `repeat: Infinity` under `AnimatePresence initial={false}` mounts at its end value and never loops.
+- `sound` props are always `useSoundSettings().enabled`, never a literal. Without the root `UiSoundsGate` → `SoundProvider`, any `sound` prop would play at full volume.
+- Project is React 19 (`react@19.3`). beUI and `motion` target React 19; do not re-add React 18 shims (`inert` string form, readonly-ref casts, `react-inert.d.ts`).
+
+## Diagnosing animation problems
+
+Do not reason from registry keys or hidden windows. `MinAnimate`/`VisualFXSetting` do not map to Chromium's `prefers-reduced-motion`, and a `BrowserWindow({ show: false })` throttles `requestAnimationFrame` to ~0, which stalls motion's frame loop and fakes a "frozen" component. Reproduce in a **visible** window that loads the real compiled CSS (`out/renderer/assets/index-*.css`); a bare esbuild bundle has no Tailwind, so class-based animation reads `none`.
+
+## i18n
+
+- 7 locales: `en-US`, `zh-CN`, `ja-JP`, `ko-KR`, `es-ES`, `fr-FR`, `tr-TR`. `fallbackLng` is `zh-CN`.
+- Every new key is translated in all 7 files; `node scripts/check-i18n-keys.mjs keys...` fails on a missing one.
+- `README_<locale>.md` and `documents/<locale>.md` are the user-facing counterparts; keep their structure in sync when the UI changes.
+
+## Release
+
+1. Update `package.json` version, `CHANGELOG.md` (Keep a Changelog), and `version.json` (per-locale release notes + download URLs).
+2. `npm run dist:<os>`; verify on the packaged build: DevTools chords disabled, bundled scrcpy/adb present under `resources/app/<os>`.
+3. Release notes are shown in-app by `UpdateDialog`; `getLocalizedReleaseNotes` picks the locale.
+
+## Logs and settings
+
+- Runtime data lives in `app.getPath("userData")`: `settings.json`, `logs/` (7-day retention), installer cleanup.
+- Log level is controlled from the Logs page (`get/set-log-level`); `logger` in `electron/logger.ts`.

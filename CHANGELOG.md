@@ -7,18 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- UI rebuilt on beUI (shadcn registry) with Tailwind CSS 4 and `motion`; `src/styles/index.css` now holds design tokens only (no component CSS). Light/dark theme switch in the title bar (dark by default), optional interface sounds (off by default), beUI sidebar/tooltips/dialogs/toasts and micro-interactions (refresh, status, mute, download, save morph, copy, inline delete)
+- Upgraded to React 19 (`react`, `react-dom`, `@types/react`); `next-themes` replaced by a small in-repo theme provider
+- Device status now follows ADB tracker `add`/`change`/`remove` events with a closed `DeviceStatus` union; IPC listeners are mounted once at app level; stale devices flip to offline after a 15 s grace window; startup validates persisted history against ADB
+- All child processes are started through `execFile`/`spawn` argument arrays; settings-derived scrcpy/adb paths are no longer interpolated into shell strings
+- Production builds remove Electron's default menu and block DevTools chords
+
 ### Fixed
 
 - `npm run lint` runs again: `eslint.config.js` used its rule sets before declaring them, never loaded the TypeScript parser and referenced the uninstalled `eslint-plugin-react`; the script also passed the flat-config-invalid `--ext` flag. Errors now block, the 64 pre-existing `no-explicit-any` warnings do not
 - Fixed the syntax error in `forge.config.cjs` (unquoted `signature-flags` key)
+- Stopping a session recording no longer drops the mute / camera session overrides (restart now merges before killing)
+- Quitting while a cleanup is already running waits for it instead of exiting before `taskkill` runs
+- Reconnecting a device that already has a mirror process stops the old process first so it cannot orphan the new one
 
 ### Added
 
 - Missing i18n keys: `devices.toast.cameraStarted` / `cameraStopped` for es-ES, fr-FR, ja-JP, ko-KR, tr-TR, and `encoding.clickToRetry` for all locales
+- Camera facing selector (front / back / external); the independent camera window honours the audio preference
+- Project documentation: `docs/README.md` index, `docs/architecture.md`, `docs/development.md`, `docs/design-system.md`, `docs/plans/`
 
 ### Removed
 
 - Duplicate `.github/workflow/release.yml` (singular directory; GitHub only reads `.github/workflows/`)
+- Unused shadcn skeleton `src/components/ui/`, `tailwind.config.js`, Radix/cva/sonner/`tailwindcss-animate` dependencies
 
 ## [1.3.0] - 2026-10-09
 
