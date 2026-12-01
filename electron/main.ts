@@ -1312,6 +1312,8 @@ function createWindow(): void {
   });
 
   mainWindow.once("ready-to-show", () => {
+    // The first paint is the static splash (see index.html); the renderer fades the app in
+    // on its first commit. No IPC needed for the reveal.
     mainWindow?.show();
 
     // Start ADB server first so restored device states are validated against real ADB state

@@ -5,6 +5,82 @@
     <link rel="icon" type="image/png" href="app/icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>iScrcpy</title>
+    <style>
+      /* The page paints before React mounts: follow the saved theme from the first frame.
+           Keep the two colours in sync with --background in src/styles/index.css. */
+      html { background: #181825; }
+      html:not(.dark) { background: #ffffff; }
+
+      /* Startup splash: the window's first paint. Breathing logo + shimmer wordmark (the
+           beUI text-shimmer recipe as plain CSS, so it runs before the bundle loads). The
+           app fades in and the splash fades out on `html.app-ready`, which App sets from
+           its first effect, then removes the splash. */
+      #root {
+        opacity: 0;
+        transform: translateY(6px);
+        transition: opacity 0.4s ease, transform 0.4s ease;
+      }
+      html.app-ready #root { opacity: 1; transform: none; }
+      #splash {
+        position: fixed;
+        inset: 0;
+        z-index: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        pointer-events: none;
+        transition: opacity 0.4s ease, transform 0.4s ease;
+      }
+      html.app-ready #splash { opacity: 0; transform: scale(1.02); }
+      .splash-logo {
+        width: 72px;
+        height: 72px;
+        /* Wordmark first; the logo fades in after 450 ms and then breathes. */
+        animation:
+          splash-logo-in 0.5s ease 0.45s both,
+          splash-breathe 1.2s ease-in-out 0.95s infinite alternate;
+      }
+      @keyframes splash-logo-in {
+        from { opacity: 0; transform: scale(0.96); }
+        to { opacity: 1; transform: scale(1); }
+      }
+      @keyframes splash-breathe {
+        from { transform: scale(1); }
+        to { transform: scale(1.03); }
+      }
+      .splash-word {
+        font-size: 20px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        background-size: 200% 100%;
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        background-image: linear-gradient(
+          110deg,
+          var(--muted-foreground) 30%,
+          var(--foreground) 50%,
+          var(--muted-foreground) 70%
+        );
+        animation:
+          splash-word-in 0.35s ease both,
+          beui-text-shimmer 2s linear infinite;
+      }
+      @keyframes splash-word-in {
+        from { opacity: 0; transform: translateY(4px); }
+        to { opacity: 1; transform: none; }
+      }
+      @keyframes beui-text-shimmer {
+        from { background-position: 200% 0; }
+        to { background-position: -200% 0; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .splash-logo, .splash-word { animation: none; }
+        #root, #splash { transition: opacity 0.2s ease; transform: none; }
+      }
+    </style>
     <script>
       // Apply the saved theme before first paint so the window never flashes the
       // wrong background while React mounts. next-themes persists under "theme";
@@ -17,10 +93,21 @@
         } catch (_) {
           document.documentElement.classList.add("dark");
         }
+        // If the bundle or the first render throws, uncover the page instead of leaving
+        // the splash breathing forever as if it were still loading.
+        var reveal = function () {
+          document.documentElement.classList.add("app-ready");
+        };
+        window.addEventListener("error", reveal, { once: true });
+        window.addEventListener("unhandledrejection", reveal, { once: true });
       })();
     </script>
   </head>
   <body>
+    <div id="splash" aria-hidden="true">
+      <img class="splash-logo" src="/src/assets/icon.png" alt="" />
+      <span class="splash-word">iScrcpy</span>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

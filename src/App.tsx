@@ -15,6 +15,9 @@ import "./i18n"; // Initialize i18n
 
 export type TabType = "devices" | "display" | "encoding" | "server" | "settings" | "about";
 
+/** Minimum time the startup splash stays on screen, measured from page load (ms). */
+const MIN_SPLASH_MS = 3000;
+
 /**
  * A kept-alive page renders once; a switch only flips `hidden`. Without the memo the
  * page element is recreated on every App render, so React re-renders every mounted
@@ -94,6 +97,21 @@ function App() {
 
   // Device lifecycle IPC listeners live at app level so tab switches don't drop them.
   useDeviceEvents();
+
+  // The window opens on the static splash in index.html; once this first commit is on
+  // screen, fade the app in and the splash out, then drop the splash from the DOM.
+  // The splash stays for at least MIN_SPLASH_MS after page load so its entrance
+  // (wordmark, then logo) is readable even when the app mounts instantly.
+  // StrictMode's second run is harmless (the class is idempotent, timers are cleared).
+  useEffect(() => {
+    const wait = Math.max(0, MIN_SPLASH_MS - performance.now());
+    const revealTimer = setTimeout(() => document.documentElement.classList.add("app-ready"), wait);
+    const cleanupTimer = setTimeout(() => document.getElementById("splash")?.remove(), wait + 600);
+    return () => {
+      clearTimeout(revealTimer);
+      clearTimeout(cleanupTimer);
+    };
+  }, []);
 
   useEffect(() => {
     // Listen for close confirmation request from main process
