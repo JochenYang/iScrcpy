@@ -5,6 +5,32 @@
     <link rel="icon" type="image/png" href="app/icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>iScrcpy</title>
+    <!-- Before the <style>, on purpose. Blink yields after parsing a <style> and may
+         paint that frame before running the next inline script: with the stylesheet
+         first, the hardcoded `class="dark"` was painted for ~100 ms (the dark flash
+         light-theme users saw) before this script removed the class. With the script
+         first, the class is already right by the time any stylesheet can paint. -->
+    <script>
+      // Apply the saved theme before first paint so the window never flashes the
+      // wrong background while React mounts. next-themes persists under "theme";
+      // the product default is dark.
+      (function () {
+        try {
+          var saved = localStorage.getItem("theme");
+          if (saved === "light") document.documentElement.classList.remove("dark");
+          else document.documentElement.classList.add("dark");
+        } catch (_) {
+          document.documentElement.classList.add("dark");
+        }
+        // If the bundle or the first render throws, uncover the page instead of leaving
+        // the splash breathing forever as if it were still loading.
+        var reveal = function () {
+          document.documentElement.classList.add("app-ready");
+        };
+        window.addEventListener("error", reveal, { once: true });
+        window.addEventListener("unhandledrejection", reveal, { once: true });
+      })();
+    </script>
     <style>
       /* The page paints before React mounts: follow the saved theme from the first frame.
            Keep the two colours in sync with --background in src/styles/index.css. */
@@ -90,27 +116,6 @@
         #root, #splash { transition: opacity 0.2s ease; transform: none; }
       }
     </style>
-    <script>
-      // Apply the saved theme before first paint so the window never flashes the
-      // wrong background while React mounts. next-themes persists under "theme";
-      // the product default is dark.
-      (function () {
-        try {
-          var saved = localStorage.getItem("theme");
-          if (saved === "light") document.documentElement.classList.remove("dark");
-          else document.documentElement.classList.add("dark");
-        } catch (_) {
-          document.documentElement.classList.add("dark");
-        }
-        // If the bundle or the first render throws, uncover the page instead of leaving
-        // the splash breathing forever as if it were still loading.
-        var reveal = function () {
-          document.documentElement.classList.add("app-ready");
-        };
-        window.addEventListener("error", reveal, { once: true });
-        window.addEventListener("unhandledrejection", reveal, { once: true });
-      })();
-    </script>
   </head>
   <body>
     <div id="splash" aria-hidden="true">

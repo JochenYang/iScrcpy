@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.4] - 2026-12-01
+
+### Fixed
+
+- Light-theme users saw a dark frame for ~100 ms at every launch: Blink painted the page right after parsing the stylesheet, before the inline theme script removed the hardcoded `dark` class. The script now precedes the stylesheet, so the class is already right when anything can paint (verified with a compositor-frame screencast: frame 1 is now the saved theme)
+
 ## [1.4.3] - 2026-12-01
 
 ### Changed

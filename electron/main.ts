@@ -1324,9 +1324,38 @@ function createWindow(): void {
   });
 
   mainWindow.once("ready-to-show", () => {
+    const win = mainWindow;
+    if (!win) return;
     // The first paint is the static splash (see index.html); the renderer fades the app in
     // on its first commit. No IPC needed for the reveal.
-    mainWindow?.show();
+    // One-line startup diagnostic: the frame Chromium is about to show plus the renderer's
+    // theme state, so a "wrong colour at startup" report can be read off the log instead
+    // of guessed at. Note capturePage forces a fresh frame, so it is evidence for the
+    // renderer state, not for what the compositor presented earlier (use a CDP screencast
+    // for that — see docs/development.md).
+    const describeFrame = async (label: string) => {
+      const image = await win.webContents.capturePage();
+      const { width, height } = image.getSize();
+      const bitmap = image.toBitmap();
+      const pixel = (x: number, y: number) => {
+        const i = (y * width + x) * 4;
+        return `rgb(${bitmap[i + 2]},${bitmap[i + 1]},${bitmap[i]})`;
+      };
+      const state = await win.webContents.executeJavaScript(
+        "JSON.stringify({ stored: localStorage.getItem('theme'), cls: document.documentElement.className, now: Math.round(performance.now()), firstPaint: Math.round((performance.getEntriesByName('first-paint')[0] || {}).startTime || 0) })",
+      );
+      logger.info(
+        `Startup frame ${label}: corner ${pixel(12, 60)}, centre ${pixel(Math.floor(width / 2), Math.floor(height / 2))}, renderer ${state}, window ${win.getBackgroundColor()}`,
+      );
+    };
+    void (async () => {
+      try {
+        await describeFrame("at ready-to-show");
+        win.show();
+      } catch (error: unknown) {
+        logger.debug(`Startup frame diagnostic skipped: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    })();
 
     // Start ADB server first so restored device states are validated against real ADB state
     logger.info("Starting ADB server and scheduling auto-connect...");
