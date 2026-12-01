@@ -129,8 +129,8 @@
 |---|---|---|
 | ~~打包验证 DevTools 关闭~~ | **已完成**（2026-11-30，开发者模式开启后）：`npm run dist:win` 退出 0，产物 `dist/iScrcpy-1.3.0-win-x64.exe`（106 MB）；解包 `app.asar` 核对 `out/main/main.cjs` 含 `devTools: !electron.app.isPackaged`、`setApplicationMenu(null)`、`before-input-event` 吞 F12/Ctrl+Shift+I/Cmd+Opt+I、`loadURL("http://localhost:5173")` 仅在 `!app.isPackaged` 分支 | — |
 | 真机 T7–T14 / T16（设备状态延迟、退出无残留、二次连接、注入探针、persist 迁移） | 无设备 | 有设备时按 Test plan 逐条 |
-| CSP（`index.html` meta，生产 `default-src 'none'; script-src 'self'; …`） | 需先把内联主题脚本外置、`theme-toggle.tsx` 运行时 `<style>` 移入 `index.css`；`file://` 下 `'self'` 需打包实测 | 安全面独立批次（guard 已给方案） |
-| 导航护栏（`will-navigate` / `setWindowOpenHandler`）+ `open-external` https 白名单 | pre-existing；本批未扩大面 | 同上批次 |
+| ~~CSP（`index.html` meta）~~ | **已完成**（2026-12-01）：`electron.vite.config.ts` 的 `contentSecurityPolicy()` 仅在 build 注入 meta，内联主题脚本按 sha256 放行，`style-src 'unsafe-inline'` 保留（motion 写 style 属性）；无需外置脚本 | — |
+| ~~导航护栏 + `open-external` https 白名单~~ | **已完成**（2026-12-01）：`will-navigate` 只放行自身 URL、`setWindowOpenHandler` 全拒、`will-attach-webview` 拒绝、`open-external` 仅 http(s)。打包版 CDP 验证：React 挂载、`html.dark`、0 条 CSP console、外站跳转被拦、`window.open` 返回 null、`file:` 被拒 | — |
 | 设备端 `adb shell` 字符集（换行/通配符） | pre-existing；主机侧无注入，需改用 adbkit `device.stat()` API | 文件管理器安全批次 |
 | 依赖升级：Electron ≥ 39.8.10、`node-forge`（adbkit）、`i18next` | 均不可达或 dev-only；需独立回归 | 独立升级批次 |
 | `documents/*.md`（7 语言用户手册）覆盖新 UI（主题切换、音效开关、侧栏折叠位置、逐行删除、argv 复制、下载进度按钮） | 7 语言文案工作 | 单独批次 |

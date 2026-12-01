@@ -1289,6 +1289,27 @@ function createWindow(): void {
     mainWindow.loadFile(path.join(__dirname, "../renderer/index.html"));
   }
 
+  // Navigation guards: the renderer is one page that never navigates away from
+  // itself; links go through "open-external". Anything else — a link clicked in
+  // a compromised renderer, a file: URL — is refused, as are new windows and
+  // webviews, which nothing in the app uses.
+  const ownUrlPrefix = app.isPackaged
+    ? `file:///${path.join(__dirname, "../renderer/index.html").replace(/\\/g, "/")}`
+    : "http://localhost:5173/";
+  mainWindow.webContents.on("will-navigate", (event, url) => {
+    if (url.startsWith(ownUrlPrefix)) return;
+    logger.warn(`Blocked navigation to ${url}`);
+    event.preventDefault();
+  });
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    logger.warn(`Blocked new window for ${url}`);
+    return { action: "deny" };
+  });
+  mainWindow.webContents.on("will-attach-webview", (event) => {
+    logger.warn("Blocked webview attachment");
+    event.preventDefault();
+  });
+
   mainWindow.once("ready-to-show", () => {
     mainWindow?.show();
 
@@ -2966,7 +2987,18 @@ ipcMain.handle("clear-logs", async (): Promise<{ success: boolean; count: number
 
 // Open external URL
 ipcMain.handle("open-external", async (_, url: string): Promise<void> => {
-  await shell.openExternal(url);
+  // http(s) only: other schemes (file:, custom protocol handlers) could launch
+  // local programs with the user's privileges.
+  let target: URL;
+  try {
+    target = new URL(url);
+  } catch {
+    throw new Error(`Refused to open an invalid URL: ${url}`);
+  }
+  if (target.protocol !== "http:" && target.protocol !== "https:") {
+    throw new Error(`Refused to open a non-http(s) URL: ${url}`);
+  }
+  await shell.openExternal(target.href);
 });
 
 // Select folder dialog

@@ -56,6 +56,7 @@ the repository root `AGENTS.md`; they are not repeated here.
 - `index.html` carries a tiny inline script that adds `dark` to `<html>` from `localStorage.theme` (default dark) before React mounts; `src/lib/theme.tsx` keeps the class in sync afterwards. Keep both reading the same key.
 - `:root` is the light palette, `.dark` the dark one. The app is dark by default; `ThemeToggle` (beUI, `variant="circle" start="top-right"`) sits in the title bar.
 - Electron's `BrowserWindow.backgroundColor` is the dark value; it is not theme-aware.
+- The production CSP (`electron.vite.config.ts` → `contentSecurityPolicy()`) hashes that inline script into `script-src`; editing the script needs no extra step, the hash is recomputed on every build. `npm run build` then check `out/renderer/index.html` if the theme ever flashes the wrong mode in a packaged build — a blocked inline script is the first suspect.
 
 ## beUI components
 

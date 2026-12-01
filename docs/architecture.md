@@ -28,7 +28,8 @@ process boundaries, IPC contracts and lifecycle rules; history lives in
 - `contextIsolation: true`, `nodeIntegration: false`; renderer reaches main only through `electronAPI` (`electron/preload.ts`).
 - Every external string that reaches a child process goes through `execFile(bin, [args])` — never an `exec` template string. Device ids are additionally checked with `isValidDeviceId`; device paths with `sanitizeDevicePath` / `validateSavePath` (file manager).
 - Production builds remove the default application menu, set `webPreferences.devTools: false`, swallow DevTools chords, and only load the dev server / `openDevTools()` when `!app.isPackaged` (never from `NODE_ENV`).
-- No Content-Security-Policy is set yet (known gap, tracked in `docs/plans/`).
+- Production builds inject a Content-Security-Policy meta into `index.html` (`electron.vite.config.ts`, build only): `default-src 'none'; script-src 'self' 'sha256-…'` — the hash allows the one inline script, the pre-paint theme class — `style-src 'self' 'unsafe-inline'` (motion writes `style` attributes), `img-src/font-src 'self' data:`, `connect-src 'self'`, `object-src`/`base-uri 'none'`. Dev has no CSP because Vite's HMR client and React refresh preamble are inline scripts.
+- Navigation guards in `createWindow`: `will-navigate` only allows the app's own URL (dev server or the packaged `index.html`), `setWindowOpenHandler` denies every new window, `will-attach-webview` is prevented; `open-external` accepts http(s) URLs only (other schemes could launch local programs). Verified on a packaged build over CDP: React mounts, `html.dark` is set, no CSP console entries, `location.href` to an external site stays put, `window.open` returns `null`, `openExternal("file:…")` rejects.
 
 ## Device status pipeline
 
