@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The update dialog renders release notes as formatted text (section headings, bullet lists, inline code and bold) instead of raw markdown; the GitHub Release body keeps the same markdown
 
+### Fixed
+
+- Light-theme installs still flashed one dark frame at launch in 1.4.4: the inline theme script never ran in the packaged build. Its CSP sha256 was computed over the file's CRLF bytes, while the browser hashes the script after the parser normalises line endings to LF, so the mismatch made CSP block the script and the hardcoded `dark` class stayed until React mounted. The hash is now taken over LF-normalised text (`electron/cspHash.ts`, unit-tested against both line endings and verified on a build from a CRLF checkout), the build fails if the written `index.html` carries any other hash, and CSP refusals are logged by the main process. `index.html` no longer hardcodes a theme class: until the script sets one, `html` and `body` stay transparent and the theme-aware window colour shows, so the first frame is right even if the script is ever blocked again. Verified on a packaged build with a CDP screencast: frame 1 white in light theme, `#181825` in dark theme
+
 ## [1.4.4] - 2026-12-01
 
 ### Fixed

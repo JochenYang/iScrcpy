@@ -132,8 +132,9 @@
   --neon: oklch(80% 0.22 145);
 }
 
-/* Global */
-html {
+/* Global. No background on an unclassed <html>: before index.html's theme script runs,
+   the window colour (painted by the main process from the saved theme) must show through. */
+html.light {
   background: #ffffff;
 }
 

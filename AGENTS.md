@@ -121,7 +121,7 @@ Scrcpy flag changes additionally need `app/win/scrcpy.exe --help` to list every 
 
 ## Tests
 
-- `npm run test:args` runs `electron/scrcpyArgs.test.ts`, `electron/sessionOverrides.test.ts` and `electron/windowColour.test.ts` (pins the window colour that lives in `main.ts`, `index.html` and `index.css`).
+- `npm run test:args` runs `electron/scrcpyArgs.test.ts`, `electron/sessionOverrides.test.ts`, `electron/windowColour.test.ts` (pins the window colour that lives in `main.ts`, `index.html` and `index.css`) and `electron/cspHash.test.ts` (the inline theme script's CSP hash must be line-ending independent, or packaged builds silently drop the script).
 - Tests must **import** the shipped modules; do not reimplement the builder inside the test.
 - Without a real device: arg unit tests + CLI help/grep are enough to guard unknown-option regressions; full hardware E2E is not the default gate for this repo.
 

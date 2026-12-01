@@ -1322,6 +1322,14 @@ function createWindow(): void {
     logger.warn("Blocked webview attachment");
     event.preventDefault();
   });
+  // A refused inline script is silent in a packaged build (DevTools closed): the pre-paint
+  // theme script was CSP-blocked for a whole release without a trace. Every CSP refusal goes
+  // into the log so a "wrong colour at startup" report carries its cause.
+  mainWindow.webContents.on("console-message", (details) => {
+    if (/Content Security Policy/.test(details.message)) {
+      logger.error(`Renderer CSP violation: ${details.message} (${details.sourceId}:${details.lineNumber})`);
+    }
+  });
 
   mainWindow.once("ready-to-show", () => {
     const win = mainWindow;
@@ -1351,9 +1359,11 @@ function createWindow(): void {
     void (async () => {
       try {
         await describeFrame("at ready-to-show");
-        win.show();
       } catch (error: unknown) {
         logger.debug(`Startup frame diagnostic skipped: ${error instanceof Error ? error.message : String(error)}`);
+      } finally {
+        // The diagnostic is optional; a window that never shows is not.
+        win.show();
       }
     })();
 

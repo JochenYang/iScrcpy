@@ -52,7 +52,10 @@ export function ThemeProvider({
   const [theme, setThemeState] = useState<ThemeName>(() => readStoredTheme(defaultTheme));
 
   useEffect(() => {
+    // Both classes are explicit: index.html keys the <html> background on light|dark and
+    // leaves an unclassed <html> transparent (window colour) for the pre-script frames.
     document.documentElement.classList.toggle("dark", theme === "dark");
+    document.documentElement.classList.toggle("light", theme === "light");
     try {
       localStorage.setItem(STORAGE_KEY, theme);
     } catch {

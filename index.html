@@ -1,27 +1,30 @@
 <!DOCTYPE html>
-<html lang="zh-CN" class="dark">
+<html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="app/icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>iScrcpy</title>
     <!-- Before the <style>, on purpose. Blink yields after parsing a <style> and may
-         paint that frame before running the next inline script: with the stylesheet
-         first, the hardcoded `class="dark"` was painted for ~100 ms (the dark flash
-         light-theme users saw) before this script removed the class. With the script
-         first, the class is already right by the time any stylesheet can paint. -->
+         paint that frame before running the next inline script, and the preload can hold
+         page scripts back for 100+ ms on a scanned install: any frame painted before this
+         runs must already be in the right colour. So the markup carries no theme class and
+         nothing has a background of its own until this script sets one — those early frames
+         show the BrowserWindow background, which the main process paints from the saved
+         theme (settings.ui.theme). If this script is ever refused by the CSP, the page
+         stays transparent until React mounts (correct colour either way) and the main
+         process logs the refusal as `Renderer CSP violation`. -->
     <script>
       // Apply the saved theme before first paint so the window never flashes the
       // wrong background while React mounts. next-themes persists under "theme";
-      // the product default is dark.
+      // the product default is dark. The class is explicit (light|dark) because the
+      // stylesheet keys the background on it.
       (function () {
+        var dark = true;
         try {
-          var saved = localStorage.getItem("theme");
-          if (saved === "light") document.documentElement.classList.remove("dark");
-          else document.documentElement.classList.add("dark");
-        } catch (_) {
-          document.documentElement.classList.add("dark");
-        }
+          dark = localStorage.getItem("theme") !== "light";
+        } catch (_) {}
+        document.documentElement.classList.add(dark ? "dark" : "light");
         // If the bundle or the first render throws, uncover the page instead of leaving
         // the splash breathing forever as if it were still loading.
         var reveal = function () {
@@ -33,9 +36,17 @@
     </script>
     <style>
       /* The page paints before React mounts: follow the saved theme from the first frame.
-           Keep the two colours in sync with --background in src/styles/index.css. */
-      html { background: #181825; }
-      html:not(.dark) { background: #ffffff; }
+           Keep the two colours in sync with --background in src/styles/index.css. Before the
+           script sets a class, <html> is transparent so the theme-aware window colour
+           shows through (never a hardcoded dark). The canvas falls back to <body>'s
+           background when <html> is transparent, and the bundle gives <body> the light
+           palette whenever no .dark class exists, so an unclassed page must keep <body>
+           transparent too — otherwise a blocked script would show dark users a white splash
+           (exactly how the CSP hash bug below stayed invisible). */
+      html { background: transparent; }
+      html.light { background: #ffffff; }
+      html.dark { background: #181825; }
+      html:not(.light):not(.dark) body { background: transparent; }
 
       /* Startup splash: the window's first paint. Breathing logo + shimmer wordmark (the
            beUI text-shimmer recipe as plain CSS, so it runs before the bundle loads). The
