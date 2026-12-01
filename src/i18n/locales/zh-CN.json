@@ -165,6 +165,12 @@
     "cameraFacingBack": "后置",
     "cameraFacingExternal": "外接",
     "videoSection": "视频与音频",
+    "tabs": {
+      "video": "画面与音频",
+      "inputWindow": "输入与窗口",
+      "record": "录制",
+      "displayCamera": "显示器与相机"
+    },
     "windowBehavior": "窗口行为",
     "commandPreview": "命令预览",
     "copy": "复制",

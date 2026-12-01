@@ -30,6 +30,7 @@ import { CopyButton } from "@/components/motion/copy-button";
 import { Input } from "@/components/motion/input";
 import { TextMorph } from "@/components/motion/text-morph";
 import { createSelectGroup } from "@/lib/select-group";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import {
   Select,
   SelectContent,
@@ -39,6 +40,8 @@ import {
 } from "@/components/motion/select";
 import { Switch } from "@/components/motion/switch";
 import { useSoundSettings } from "@/lib/sound";
+
+type DisplayPane = "video" | "inputWindow" | "record" | "displayCamera";
 
 interface DisplaySettings {
   maxSize: number;
@@ -157,6 +160,8 @@ export default function DisplayPage() {
   // Only one Select panel may be open at a time: panels sit absolutely inside
   // their field, so two open panels would paint over each other.
   const [selectGroup] = useState(createSelectGroup);
+  // Sections are grouped into panes so each scroll stays short; panes stay mounted.
+  const [pane, setPane] = useState<DisplayPane>("video");
   // Device used by the "read from device" buttons (camera / display id lists).
   const [listDeviceId, setListDeviceId] = useState("");
   const [cameraItems, setCameraItems] = useState<string[] | null>(null);
@@ -462,6 +467,15 @@ export default function DisplayPage() {
         </div>
       </div>
 
+      <Tabs value={pane} onValueChange={setPane} variant="segment" sound={soundEnabled}>
+        <TabsList>
+          <TabsTrigger value="video">{t("display.tabs.video")}</TabsTrigger>
+          <TabsTrigger value="inputWindow">{t("display.tabs.inputWindow")}</TabsTrigger>
+          <TabsTrigger value="record">{t("display.tabs.record")}</TabsTrigger>
+          <TabsTrigger value="displayCamera">{t("display.tabs.displayCamera")}</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="video" className="flex flex-col gap-8">
       <section className="flex flex-col gap-6 rounded-2xl border border-border bg-card p-6">
         <h2 className="flex items-center gap-2 text-base font-medium">
           <Video size={18} className="text-primary" />
@@ -697,6 +711,9 @@ export default function DisplayPage() {
         </div>
       </section>
 
+        </TabsContent>
+
+        <TabsContent value="inputWindow" className="flex flex-col gap-8">
       <section className="flex flex-col gap-6 rounded-2xl border border-border bg-card p-6">
         <h2 className="flex items-center gap-2 text-base font-medium">
           <Keyboard size={18} className="text-primary" />
@@ -888,6 +905,9 @@ export default function DisplayPage() {
         </label>
       </section>
 
+        </TabsContent>
+
+        <TabsContent value="record" className="flex flex-col gap-8">
       <section className="flex flex-col gap-6 rounded-2xl border border-border bg-card p-6">
         <h2 className="flex items-center gap-2 text-base font-medium">
           <Radio size={18} className="text-primary" />
@@ -1051,6 +1071,9 @@ export default function DisplayPage() {
         </div>
       </section>
 
+        </TabsContent>
+
+        <TabsContent value="displayCamera" className="flex flex-col gap-8">
       <section className="flex flex-col gap-6 rounded-2xl border border-border bg-card p-6">
         <h2 className="flex items-center gap-2 text-base font-medium">
           <Monitor size={18} className="text-primary" />
@@ -1395,6 +1418,9 @@ export default function DisplayPage() {
           </Select>
         </div>
       </section>
+
+        </TabsContent>
+      </Tabs>
 
       <section className="flex flex-col gap-6 rounded-2xl border border-border bg-card p-6">
         <div className="flex items-center justify-between gap-4">

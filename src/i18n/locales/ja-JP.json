@@ -165,6 +165,12 @@
     "cameraFacingBack": "バック",
     "cameraFacingExternal": "外部",
     "videoSection": "ビデオとオーディオ",
+    "tabs": {
+      "video": "映像と音声",
+      "inputWindow": "入力とウィンドウ",
+      "record": "録画",
+      "displayCamera": "ディスプレイとカメラ"
+    },
     "windowBehavior": "ウィンドウの動作",
     "commandPreview": "コマンドプレビュー",
     "copy": "コピー",

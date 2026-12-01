@@ -136,7 +136,7 @@
 | `documents/*.md`（7 语言用户手册）覆盖新 UI（主题切换、音效开关、侧栏折叠位置、逐行删除、argv 复制、下载进度按钮） | 7 语言文案工作 | 单独批次 |
 | scrcpy 特性 F1 / F3–F10（uhid 键鼠、动态摄像头列表、熄屏、mkv、音频源、虚拟显示器、无窗口、shortcut-mod、verbosity） | 本计划只做重写；仅 F2 摄像头朝向随 W17 完成 | 独立特性批次 |
 | FileManager 做成 `drawer` | 用 `table` + modal 已满足 | 用户要求时 |
-| DisplayPage 投屏设置改为顶部卡片 / 分段标签切换（视频与音频 · 窗口行为 · 录制 · 虚拟显示器 · 相机 …），减少长页下拉 | 用户 2026-12-01 提出，要求「先记录 todo」：若标签切换交互不好就不做 | 独立 UI 批次，先做 1 个分段原型由用户看效果再决定 |
+| DisplayPage 投屏设置改为顶部卡片 / 分段标签切换 | **原型已做**（2026-12-01，等用户看效果）：beUI `tabs`（`variant="segment"`）4 个分段——画面与音频 / 输入与窗口 / 录制 / 显示器与相机，命令预览保留在分段外；面板保持挂载（`hidden`），dev 下切换满帧。已知：分段内 `<section>` 仍为 6 空格缩进（无 formatter，未手工重排） | 用户接受 → 把各 section 抽成组件（顺带修缩进），并评估编码/服务器页；不接受 → `git checkout -- src/pages/DisplayPage.tsx src/i18n/locales` 回退到 209f322 之后的版本并删除 `tabs.tsx` |
 | beUI 其他 220 个组件 | 多为 Web/移动端炫技动效 | 按需 |
 | renderer bundle 懒加载（1.8 MB） | Electron 本地加载无感知 | 需要时 |
 

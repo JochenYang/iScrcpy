@@ -165,6 +165,12 @@
     "cameraFacingBack": "Arka",
     "cameraFacingExternal": "Harici",
     "videoSection": "Video ve Ses",
+    "tabs": {
+      "video": "Video ve Ses",
+      "inputWindow": "Giriş ve Pencere",
+      "record": "Kayıt",
+      "displayCamera": "Ekran ve Kamera"
+    },
     "windowBehavior": "Pencere Davranışı",
     "commandPreview": "Komut Önizlemesi",
     "copy": "Kopyala",

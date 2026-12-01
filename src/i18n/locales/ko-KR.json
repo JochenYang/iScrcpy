@@ -165,6 +165,12 @@
     "cameraFacingBack": "후면",
     "cameraFacingExternal": "외부",
     "videoSection": "비디오 및 오디오",
+    "tabs": {
+      "video": "비디오 및 오디오",
+      "inputWindow": "입력 및 창",
+      "record": "녹화",
+      "displayCamera": "디스플레이 및 카메라"
+    },
     "windowBehavior": "창 동작",
     "commandPreview": "명령 미리보기",
     "copy": "복사",

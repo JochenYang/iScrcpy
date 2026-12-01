@@ -165,6 +165,12 @@
     "cameraFacingBack": "Trasera",
     "cameraFacingExternal": "Externa",
     "videoSection": "Vídeo y Audio",
+    "tabs": {
+      "video": "Vídeo y audio",
+      "inputWindow": "Entrada y ventana",
+      "record": "Grabación",
+      "displayCamera": "Pantalla y cámara"
+    },
     "windowBehavior": "Comportamiento de la Ventana",
     "commandPreview": "Vista previa del comando",
     "copy": "Copiar",
