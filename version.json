@@ -1,23 +1,18 @@
 {
-  "version": "1.4.1",
+  "version": "1.4.2",
   "releaseNotes": {
-    "en-US": "### Added\n\n- Startup splash: a shimmer wordmark appears first, the logo fades in and breathes, then the app crossfades in (3 s), painted in the saved theme before the app loads\n\n### Fixed\n\n- The window no longer opens on a blank dark page when the light theme is selected; the first frame follows the saved theme",
-    "zh-CN": "### 新增\n\n- 启动动画：字标 shimmer 先出现，logo 随后淡入并呼吸，再交叉淡入主界面（3 秒），按已保存的主题绘制\n\n### 修复\n\n- 浅色主题下不再先出现一块深色空窗，首帧即跟随主题",
-    "ja-JP": "### 追加\n\n- スタートアップアニメーション：シャマーのワードマークが先に現れ、ロゴがフェードインして呼吸し、アプリへクロスフェード（3 秒）。保存済みテーマで描画\n\n### 修正\n\n- ライトテーマ時に暗い空のウィンドウが先に表示されなくなりました。最初のフレームからテーマに従います",
-    "ko-KR": "### 추가\n\n- 시작 애니메이션: 시머 워드마크가 먼저 나타나고 로고가 페이드인되며 숨쉬듯 움직인 뒤 앱으로 크로스페이드(3초), 저장된 테마로 렌더링\n\n### 수정\n\n- 라이트 테마에서 어두운 빈 창이 먼저 뜨지 않으며, 첫 프레임부터 테마를 따릅니다",
-    "es-ES": "### Añadido\n\n- Pantalla de inicio: aparece primero el logotipo con brillo (shimmer), el icono se funde y respira, y luego la app se funde al entrar (3 s), pintada con el tema guardado\n\n### Corregido\n\n- La ventana ya no se abre sobre una página vacía y oscura con el tema claro; el primer fotograma sigue el tema guardado",
-    "fr-FR": "### Ajouté\n\n- Écran de démarrage : le mot-logo shimmer apparaît en premier, l'icône apparaît en fondu et respire, puis l'application apparaît en fondu enchaîné (3 s), dessiné dans le thème enregistré\n\n### Corrigé\n\n- La fenêtre ne s'ouvre plus sur une page vide et sombre avec le thème clair ; la première image suit le thème enregistré",
-    "tr-TR": "### Eklendi\n\n- Başlangıç animasyonu: önce shimmer yazı işareti belirir, logo soluklaşarak girer ve nefes alır, ardından uygulamaya geçiş yapar (3 sn); kayıtlı temayla çizilir\n\n### Düzeltildi\n\n- Açık tema seçiliyken pencere artık boş koyu bir sayfa olarak açılmıyor; ilk kare kayıtlı temayı izliyor"
+    "en-US": "### Changed\n\n- Production bundle is minified (it shipped unminified): 1.9 MB → 0.85 MB, first render about 20 % sooner\n\n### Fixed\n\n- The window colour now follows the saved theme, so light-theme users no longer see a dark flash at launch\n- Hovering over the interface while the startup splash is up no longer opens tooltips behind it",
+    "zh-CN": "### 变更\n\n- 生产 bundle 开启压缩（此前未压缩）：1.9 MB → 0.85 MB，首屏渲染快约 20%\n\n### 修复\n\n- 窗口底色跟随保存的主题，浅色用户启动不再闪一下深色\n- 启动画面期间鼠标划过界面不再弹出 tooltip",
+    "ja-JP": "### 変更\n\n- 本番バンドルを圧縮（以前は未圧縮）：1.9 MB → 0.85 MB、初回描画が約 20 % 高速\n\n### 修正\n\n- ウィンドウの背景色が保存済みテーマに従い、ライトテーマで起動時に暗く点滐しなくなりました\n- スタートアップ画面中にマウスを動かしてもツールチップが出なくなりました",
+    "ko-KR": "### 변경\n\n- 프로덕션 번들 압축 활성화(이전엔 미압축): 1.9 MB → 0.85 MB, 첫 렌더링 약 20 % 빠름\n\n### 수정\n\n- 창 배경색이 저장된 테마를 따라가 라이트 테마 사용자가 시작 시 어두운 깜빡임을 보지 않습니다\n- 시작 화면 중에 마우스를 움직여도 툴팁이 뜨지 않습니다",
+    "es-ES": "### Cambios\n\n- El bundle de producción se comprime (antes se distribuía sin comprimir): 1,9 MB → 0,85 MB, primer render un 20 % más rápido\n\n### Corregido\n\n- El color de la ventana sigue el tema guardado; los usuarios del tema claro ya no ven un destello oscuro al iniciar\n- Mover el ratón durante la pantalla de inicio ya no abre tooltips detrás de ella",
+    "fr-FR": "### Modifié\n\n- Le bundle de production est minifié (il était livré non minifié) : 1,9 Mo → 0,85 Mo, premier rendu ~20 % plus rapide\n\n### Corrigé\n\n- La couleur de la fenêtre suit le thème enregistré : plus de flash sombre au lancement pour le thème clair\n- Bouger la souris pendant l'écran de démarrage n'ouvre plus de tooltips derrière lui",
+    "tr-TR": "### Değişti\n\n- Üretim paketi küçültüldü (önceden küçültülmemişti): 1,9 MB → 0,85 MB, ilk işleme yaklaşık %20 daha hızlı\n\n### Düzeltildi\n\n- Pencere rengi kayıtlı temayı izliyor; açık tema kullanıcıları başlangıçta koyu bir parıltı görmüyor\n- Başlangıç ekranı sırasında fareyi gezdirmek artık arka planda tooltip açmıyor"
   },
   "downloadUrl": {
-    "windows": "https://github.com/JochenYang/iScrcpy/releases/download/v1.4.1/iScrcpy-1.4.1-win-x64.exe",
-    "mac": "https://github.com/JochenYang/iScrcpy/releases/download/v1.4.1/iScrcpy-1.4.1-mac-x64.dmg",
-    "linux": "https://github.com/JochenYang/iScrcpy/releases/download/v1.4.1/iScrcpy-1.4.1-linux-x86_64.AppImage"
+    "windows": "https://github.com/JochenYang/iScrcpy/releases/download/v1.4.2/iScrcpy-1.4.2-win-x64.exe",
+    "mac": "https://github.com/JochenYang/iScrcpy/releases/download/v1.4.2/iScrcpy-1.4.2-mac-x64.dmg",
+    "linux": "https://github.com/JochenYang/iScrcpy/releases/download/v1.4.2/iScrcpy-1.4.2-linux-x86_64.AppImage"
   },
-  "publishedAt": "2026-12-01T05:00:56.914Z",
-  "sha256": {
-    "windows": "a947ece4b57adc6af56b20c22566d3c37c092f651d64801087cb977f3738f854",
-    "mac": "1492524c69ce8ac5b8c716ee08ca35de799dfdfe1ed497d14557d46ed0e189b6",
-    "linux": "9d2a5e2e871b1f8b06c7ebe7187fbd43b4b6bc96ab49b7c1cd4e08fd96bcadfc"
-  }
+  "publishedAt": "2026-12-01T12:00:00.000Z"
 }

@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-01
+
+### Changed
+
+- Production renderer bundle is minified (electron-vite leaves it unminified by default): 1.9 MB → 0.85 MB, first render ~20 % sooner (≈400 ms → ≈330 ms after page load on the dev machine)
+
+### Fixed
+
+- The window colour now follows the saved theme (mirrored into settings on every toggle), so light-theme users no longer see a dark flash between the window appearing and the first frame
+- Hovering over the interface while the startup splash is up no longer opens tooltips behind it
+- Dev server and dev window use the IPv4 loopback (`127.0.0.1:5173`, `strictPort`) explicitly: `localhost` resolves to `::1` first, and when IPv6 loopback is blocked Electron got `ERR_CONNECTION_REFUSED` and a blank window
+
 ## [1.4.1] - 2026-12-01
 
 ### Added
