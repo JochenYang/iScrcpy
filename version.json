@@ -14,5 +14,10 @@
     "mac": "https://github.com/JochenYang/iScrcpy/releases/download/v1.4.4/iScrcpy-1.4.4-mac-x64.dmg",
     "linux": "https://github.com/JochenYang/iScrcpy/releases/download/v1.4.4/iScrcpy-1.4.4-linux-x86_64.AppImage"
   },
-  "publishedAt": "2026-12-01T12:00:00.000Z"
+  "publishedAt": "2026-12-01T11:13:41.910Z",
+  "sha256": {
+    "windows": "e71a78bb31a7837a5eef8f1ea3ac42eb2cfae77ac23519f8803cb81a190946af",
+    "mac": "32f9dda38c698c4a361188a783a66f85311adfa8d9042b8f5536689e6c3d096c",
+    "linux": "f47f7262bd46b174888f78cc920109c88b1c77ab807998b8b18d5407058907b8"
+  }
 }
