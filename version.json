@@ -1,5 +1,5 @@
 {
-  "version": "1.4.3",
+  "version": "1.4.4",
   "releaseNotes": {
     "en-US": "### Changed\n\n- File manager list is virtualized (large folders open instantly) and stays on screen while navigating, with a small loader in the breadcrumb bar instead of a full-page spinner\n- Display settings segments switch without remounting the pane (no more hitch per switch)\n- Mute and record buttons react immediately and roll back on failure\n\n### Fixed\n\n- Mirror button on the device card: one smooth label morph (start → started → stop), a visible hover on the stop button, and only one toast when stopping\n- Consistent keyboard focus rings; toasts no longer cover the title bar; error toasts stay longer\n- Logs page uses an in-app confirmation dialog; encoder loading and virtual-display validation no longer make the form jump",
     "zh-CN": "### 变更\n\n- 文件管理器列表虚拟化（大目录秒开），导航时列表保持显示，只在面包屑栏显示小 loader，不再整页转圈\n- 投屏设置分段切换不再重挂载面板（切换不再卡顿）\n- 静音 / 录制按钮立即响应，失败自动回滚\n\n### 修复\n\n- 设备卡片投屏按钮：一次流畅的文字 morph（开始 → 已开始 → 断开），停止按钮有 hover，停止只弹一条 toast\n- 统一键盘焦点环；toast 不再盖住标题栏；错误提示停留更久\n- 日志页改用应用内确认弹窗；编码器加载和虚拟显示器校验不再让表单跳动",
@@ -10,14 +10,9 @@
     "tr-TR": "### Değişti\n\n- Dosya yöneticisi listesi sanallaştırıldı (büyük klasörler anında açılır) ve gezinirken ekranda kalır; tam ekran spinner yerine yol çubuğunda küçük bir yükleyici\n- Görüntü ayarları segmentleri paneli yeniden bağlamadan değişir (geçişte takılma yok)\n- Sessize alma / kayıt düğmeleri anında tepki verir, hata durumunda geri alır\n\n### Düzeltildi\n\n- Cihaz kartı yansıtma düğmesi: akıcı bir etiket geçişi (başlat → başlatıldı → bağlantıyı kes), kes düğmesinde hover, durdururken tek toast\n- Tutarlı klavye odağı halkaları; bildirimler başlık çubuğunu kapatmaz; hatalar daha uzun kalır\n- Günlük sayfası uygulama içi onay iletişim kutusu kullanır; kodlayıcı yüklemesi ve sanal ekran doğrulaması formu zıplatmaz"
   },
   "downloadUrl": {
-    "windows": "https://github.com/JochenYang/iScrcpy/releases/download/v1.4.3/iScrcpy-1.4.3-win-x64.exe",
-    "mac": "https://github.com/JochenYang/iScrcpy/releases/download/v1.4.3/iScrcpy-1.4.3-mac-x64.dmg",
-    "linux": "https://github.com/JochenYang/iScrcpy/releases/download/v1.4.3/iScrcpy-1.4.3-linux-x86_64.AppImage"
+    "windows": "https://github.com/JochenYang/iScrcpy/releases/download/v1.4.4/iScrcpy-1.4.4-win-x64.exe",
+    "mac": "https://github.com/JochenYang/iScrcpy/releases/download/v1.4.4/iScrcpy-1.4.4-mac-x64.dmg",
+    "linux": "https://github.com/JochenYang/iScrcpy/releases/download/v1.4.4/iScrcpy-1.4.4-linux-x86_64.AppImage"
   },
-  "publishedAt": "2026-12-01T07:38:01.212Z",
-  "sha256": {
-    "windows": "aee35fa49bdb770830ea304fc88d911b193f22d3dd26b54d922de5fcf11d3806",
-    "mac": "e8a662bf2fa9f829e14f693f3c7cda8310c9d74f1f3aaa326a0ebd2817d57fc4",
-    "linux": "5b3b15bc823c87ac53bb759e8e47a00c4f06b96f84e3a506740b0b9b2add1fbc"
-  }
+  "publishedAt": "2026-12-01T12:00:00.000Z"
 }
