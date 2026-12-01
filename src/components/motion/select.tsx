@@ -28,6 +28,7 @@ import {
 import { MENU_ITEM_CLASS, MenuItemHighlight } from "@/components/motion/menu/menu-item-highlight";
 import { EASE_OUT } from "@/lib/ease";
 import { type DismissReason, useDismiss } from "@/lib/hooks/use-dismiss";
+import { type SelectGroup, useSelectGroupOpen } from "@/lib/select-group";
 import { type ListboxRow, useListbox } from "@/lib/hooks/use-listbox";
 import { useOnOpen } from "@/lib/hooks/use-on-open";
 import { useSound } from "@/lib/sound";
@@ -139,6 +140,13 @@ export interface SelectProps {
    * inside its field, so two open at once paint over each other's options.
    */
   open?: boolean;
+  /**
+   * Shared per page so exactly one panel is open, like `open`/`onOpenChange`
+   * above, but without re-rendering the page on every open (project patch).
+   */
+  group?: SelectGroup;
+  /** This select's key inside `group`. Required with `group`. */
+  id?: string;
   /** Uncontrolled initial open state. Default false. */
   defaultOpen?: boolean;
   /**
@@ -161,6 +169,8 @@ export function Select({
   defaultValue,
   onValueChange,
   open: openProp,
+  group,
+  id,
   defaultOpen = false,
   onOpenChange,
   disabled = false,
@@ -181,8 +191,9 @@ export function Select({
 
   const controlled = value !== undefined;
   const current = controlled ? value : internal;
-  const openControlled = openProp !== undefined;
-  const open = openControlled ? openProp : internalOpen;
+  const groupOpen = useSelectGroupOpen(group, id);
+  const openControlled = openProp !== undefined || groupOpen !== undefined;
+  const open = openControlled ? (groupOpen ?? openProp ?? false) : internalOpen;
   const progress = useMotionValue(open ? 1 : 0);
 
   const playOpen = useSound(openSound, { enabled: sound });
@@ -200,9 +211,10 @@ export function Select({
         setInstant(now);
       }
       if (!openControlled) setInternalOpen(next);
+      if (group && id) group.setOpen(id, next);
       onOpenChange?.(next);
     },
-    [onOpenChange, openControlled, open, playOpen, playClose],
+    [onOpenChange, openControlled, open, playOpen, playClose, group, id],
   );
 
   // The panel turns inert as it closes, which would drop focus held inside it

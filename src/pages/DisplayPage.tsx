@@ -29,6 +29,7 @@ import { Button } from "@/components/motion/button/base";
 import { CopyButton } from "@/components/motion/copy-button";
 import { Input } from "@/components/motion/input";
 import { TextMorph } from "@/components/motion/text-morph";
+import { createSelectGroup } from "@/lib/select-group";
 import {
   Select,
   SelectContent,
@@ -155,7 +156,7 @@ export default function DisplayPage() {
   const [isCustomFps, setIsCustomFps] = useState(false);
   // Only one Select panel may be open at a time: panels sit absolutely inside
   // their field, so two open panels would paint over each other.
-  const [openSelect, setOpenSelect] = useState<string | null>(null);
+  const [selectGroup] = useState(createSelectGroup);
   // Device used by the "read from device" buttons (camera / display id lists).
   const [listDeviceId, setListDeviceId] = useState("");
   const [cameraItems, setCameraItems] = useState<string[] | null>(null);
@@ -522,8 +523,8 @@ export default function DisplayPage() {
                 audioSource: value as DisplaySettings["audioSource"],
               })
             }
-            open={openSelect === "audioSource"}
-            onOpenChange={(open) => setOpenSelect(open ? "audioSource" : null)}
+            group={selectGroup}
+            id="audioSource"
           >
             <SelectTrigger>
               <SelectValue />
@@ -560,8 +561,8 @@ export default function DisplayPage() {
           <Select
             value={getMaxSizeValue()}
             onValueChange={handleMaxSizeChange}
-            open={openSelect === "maxSize"}
-            onOpenChange={(open) => setOpenSelect(open ? "maxSize" : null)}
+            group={selectGroup}
+            id="maxSize"
           >
             <SelectTrigger>
               <SelectValue />
@@ -599,8 +600,8 @@ export default function DisplayPage() {
           <Select
             value={getBitrateValue()}
             onValueChange={handleVideoBitrateChange}
-            open={openSelect === "bitrate"}
-            onOpenChange={(open) => setOpenSelect(open ? "bitrate" : null)}
+            group={selectGroup}
+            id="bitrate"
           >
             <SelectTrigger>
               <SelectValue />
@@ -640,8 +641,8 @@ export default function DisplayPage() {
           <Select
             value={getFpsValue()}
             onValueChange={handleFrameRateChange}
-            open={openSelect === "frameRate"}
-            onOpenChange={(open) => setOpenSelect(open ? "frameRate" : null)}
+            group={selectGroup}
+            id="frameRate"
           >
             <SelectTrigger>
               <SelectValue />
@@ -715,8 +716,8 @@ export default function DisplayPage() {
                 keyboardMode: value as DisplaySettings["keyboardMode"],
               })
             }
-            open={openSelect === "keyboardMode"}
-            onOpenChange={(open) => setOpenSelect(open ? "keyboardMode" : null)}
+            group={selectGroup}
+            id="keyboardMode"
           >
             <SelectTrigger>
               <SelectValue />
@@ -745,8 +746,8 @@ export default function DisplayPage() {
                 mouseMode: value as DisplaySettings["mouseMode"],
               })
             }
-            open={openSelect === "mouseMode"}
-            onOpenChange={(open) => setOpenSelect(open ? "mouseMode" : null)}
+            group={selectGroup}
+            id="mouseMode"
           >
             <SelectTrigger>
               <SelectValue />
@@ -775,8 +776,8 @@ export default function DisplayPage() {
                 shortcutMod: value as DisplaySettings["shortcutMod"],
               })
             }
-            open={openSelect === "shortcutMod"}
-            onOpenChange={(open) => setOpenSelect(open ? "shortcutMod" : null)}
+            group={selectGroup}
+            id="shortcutMod"
           >
             <SelectTrigger>
               <SelectValue />
@@ -923,8 +924,8 @@ export default function DisplayPage() {
                 recordFormat: value as DisplaySettings["recordFormat"],
               })
             }
-            open={openSelect === "recordFormat"}
-            onOpenChange={(open) => setOpenSelect(open ? "recordFormat" : null)}
+            group={selectGroup}
+            id="recordFormat"
           >
             <SelectTrigger>
               <SelectValue />
@@ -950,8 +951,8 @@ export default function DisplayPage() {
                 recordOrientation: Number(value) as DisplaySettings["recordOrientation"],
               })
             }
-            open={openSelect === "recordOrientation"}
-            onOpenChange={(open) => setOpenSelect(open ? "recordOrientation" : null)}
+            group={selectGroup}
+            id="recordOrientation"
           >
             <SelectTrigger>
               <SelectValue />
@@ -1126,8 +1127,8 @@ export default function DisplayPage() {
                 onValueChange={(value) =>
                   setSettings({ ...settings, displayId: value })
                 }
-                open={openSelect === "displayId"}
-                onOpenChange={(open) => setOpenSelect(open ? "displayId" : null)}
+                group={selectGroup}
+                id="displayId"
                 disabled={Boolean(settings.newDisplay)}
                 className="flex-1"
               >
@@ -1230,8 +1231,8 @@ export default function DisplayPage() {
             <Select
               value={activeDeviceId}
               onValueChange={setListDeviceId}
-              open={openSelect === "targetDevice"}
-              onOpenChange={(open) => setOpenSelect(open ? "targetDevice" : null)}
+              group={selectGroup}
+              id="targetDevice"
             >
               <SelectTrigger>
                 <SelectValue />
@@ -1278,8 +1279,8 @@ export default function DisplayPage() {
                 onValueChange={(value) =>
                   setSettings({ ...settings, cameraId: value })
                 }
-                open={openSelect === "cameraId"}
-                onOpenChange={(open) => setOpenSelect(open ? "cameraId" : null)}
+                group={selectGroup}
+                id="cameraId"
                 className="flex-1"
               >
                 <SelectTrigger>
@@ -1326,8 +1327,8 @@ export default function DisplayPage() {
             onValueChange={(value) =>
               setSettings({ ...settings, cameraSize: value })
             }
-            open={openSelect === "cameraSize"}
-            onOpenChange={(open) => setOpenSelect(open ? "cameraSize" : null)}
+            group={selectGroup}
+            id="cameraSize"
           >
             <SelectTrigger>
               <SelectValue />
@@ -1350,8 +1351,8 @@ export default function DisplayPage() {
           <Select
             value={settings.cameraFacing ?? ""}
             onValueChange={handleCameraFacingChange}
-            open={openSelect === "cameraFacing"}
-            onOpenChange={(open) => setOpenSelect(open ? "cameraFacing" : null)}
+            group={selectGroup}
+            id="cameraFacing"
           >
             <SelectTrigger>
               <SelectValue />
@@ -1377,8 +1378,8 @@ export default function DisplayPage() {
             onValueChange={(value) =>
               setSettings({ ...settings, cameraFps: parseInt(value) })
             }
-            open={openSelect === "cameraFps"}
-            onOpenChange={(open) => setOpenSelect(open ? "cameraFps" : null)}
+            group={selectGroup}
+            id="cameraFps"
           >
             <SelectTrigger>
               <SelectValue />

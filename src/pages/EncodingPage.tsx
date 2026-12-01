@@ -15,6 +15,7 @@ import { Switch } from "@/components/motion/switch";
 import { Loader } from "@/components/motion/loader";
 import { TextMorph } from "@/components/motion/text-morph";
 import { Tooltip } from "@/components/motion/tooltip";
+import { createSelectGroup } from "@/lib/select-group";
 
 interface EncodingSettings {
   videoCodec: string;
@@ -52,8 +53,9 @@ export default function EncodingPage() {
   const currentDeviceIdRef = useRef<string | null>(null);
   currentDeviceIdRef.current = currentDeviceId;
   // Only one Select panel may be open at a time: panels sit absolutely inside
-  // their field, so two open panels would paint over each other.
-  const [openSelect, setOpenSelect] = useState<string | null>(null);
+  // their field, so two open panels would paint over each other. The group
+  // tracks the open id outside React so an open does not re-render the page.
+  const [selectGroup] = useState(createSelectGroup);
 
   // Load settings on mount
   useEffect(() => {
@@ -260,8 +262,8 @@ export default function EncodingPage() {
           <Select
             value={settings.videoCodec}
             onValueChange={handleCodecChange}
-            open={openSelect === "videoCodec"}
-            onOpenChange={(open) => setOpenSelect(open ? "videoCodec" : null)}
+            group={selectGroup}
+            id="videoCodec"
           >
             <SelectTrigger>
               <SelectValue />
@@ -290,9 +292,9 @@ export default function EncodingPage() {
           <Select
             value={getEncoderDisplayValue()}
             onValueChange={handleEncoderChange}
-            open={openSelect === "videoEncoder"}
+            group={selectGroup}
+            id="videoEncoder"
             onOpenChange={(open) => {
-              setOpenSelect(open ? "videoEncoder" : null);
               if (open) handleEncoderDropdownClick();
             }}
           >
@@ -413,8 +415,8 @@ export default function EncodingPage() {
             onValueChange={(value) =>
               setSettings({ ...settings, audioCodec: value })
             }
-            open={openSelect === "audioCodec"}
-            onOpenChange={(open) => setOpenSelect(open ? "audioCodec" : null)}
+            group={selectGroup}
+            id="audioCodec"
           >
             <SelectTrigger>
               <SelectValue />

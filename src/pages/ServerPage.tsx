@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from "@/components/motion/select";
 import { Switch } from "@/components/motion/switch";
+import { createSelectGroup } from "@/lib/select-group";
 
 interface ServerSettings {
   tunnelMode: string;
@@ -57,8 +58,9 @@ export default function ServerPage() {
   const savedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [versionsLoading, setVersionsLoading] = useState(true);
   // Only one Select panel may be open at a time: panels sit absolutely inside
-  // their field, so two open panels would paint over each other.
-  const [openSelect, setOpenSelect] = useState<string | null>(null);
+  // their field, so two open panels would paint over each other. The group
+  // tracks the open id outside React so an open does not re-render the page.
+  const [selectGroup] = useState(createSelectGroup);
 
   useEffect(() => {
     loadSettings();
@@ -223,8 +225,8 @@ export default function ServerPage() {
             onValueChange={(value) =>
               setSettings({ ...settings, tunnelMode: value })
             }
-            open={openSelect === "tunnelMode"}
-            onOpenChange={(open) => setOpenSelect(open ? "tunnelMode" : null)}
+            group={selectGroup}
+            id="tunnelMode"
           >
             <SelectTrigger>
               <SelectValue />
@@ -267,8 +269,8 @@ export default function ServerPage() {
                 verbosity: value as Verbosity,
               })
             }
-            open={openSelect === "verbosity"}
-            onOpenChange={(open) => setOpenSelect(open ? "verbosity" : null)}
+            group={selectGroup}
+            id="verbosity"
           >
             <SelectTrigger>
               <SelectValue />
@@ -334,8 +336,8 @@ export default function ServerPage() {
             onValueChange={(value) =>
               setSettings({ ...settings, updateMirror: value as "auto" | "direct" | "proxy" })
             }
-            open={openSelect === "updateMirror"}
-            onOpenChange={(open) => setOpenSelect(open ? "updateMirror" : null)}
+            group={selectGroup}
+            id="updateMirror"
           >
             <SelectTrigger>
               <SelectValue />

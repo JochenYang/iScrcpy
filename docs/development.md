@@ -71,7 +71,7 @@ npx shadcn@latest add @beui/<slug> --yes --overwrite
 
 | File | Patch | Why |
 |---|---|---|
-| `src/components/motion/select.tsx` | `selectSound` imported from `@/lib/sounds/select`; `useOnOpen(open, () => setGlide(false))` in `SelectContent` | ships with a self-import (beUI bug); without the reset the highlight pill springs up from the panel's unfolding position instead of landing on the selected option |
+| `src/components/motion/select.tsx` | `selectSound` imported from `@/lib/sounds/select`; `useOnOpen(open, () => setGlide(false))` in `SelectContent`; `group` / `id` props backed by `@/lib/select-group` (`useSyncExternalStore`) | ships with a self-import (beUI bug); without the reset the highlight pill springs up from the panel's unfolding position instead of landing on the selected option; the group keeps one panel open per page without a page-level `openSelect` state, whose re-render blocked the Display page for ~100 ms per open under the React dev build |
 | `src/components/motion/animated-sidebar/menu-button.tsx` | active pill `bg-primary/15` + `text-primary`; `rounded-xl` when collapsed; `justify-center px-0` when collapsed and the label is `absolute`; no native `title` | brand tint, centred rail icon, no native tooltips |
 | `src/components/motion/animated-sidebar.tsx` (`AnimatedSidebarMenu`) | pill class read from `useAnimatedSidebarPanel()` (`rounded-xl` collapsed / `rounded-full` expanded) | hardcoded `rounded-full` ignores the collapsed rail |
 | `src/components/motion/switch.tsx` | `userInteracted` ref → `transition.layout` duration 0 until first click | async settings load otherwise slides the thumb ("drift") |
@@ -96,6 +96,10 @@ Do not reason from registry keys or hidden windows. `MinAnimate`/`VisualFXSettin
 ## Dev startup focus ring
 
 Opening DevTools as a **separate window** makes Chromium move `document.activeElement` onto the page's first focusable element (the title-bar sidebar toggle). When the main window regains focus that element matches `:focus-visible` and draws a ring at startup; React code does not focus anything. Docked DevTools does not do this and packaged builds have no DevTools, so it is dev-only. `createWindow` blurs the element on `devtools-opened` in `electron/main.ts` — remove that and the ring comes back. To re-probe: after `openDevTools`, read `document.activeElement` and `matches(":focus-visible")` through `webContents.executeJavaScript` in a visible window.
+
+## Dev-mode frame pacing
+
+`npm run dev` runs the React dev build with StrictMode: every re-render of a large page costs ~100–250 ms of `jsxDEV` work that production never pays, so a page-level state change reads as a stutter only in dev. Two invariants keep dev honest: (1) opening a Select must not re-render its page — pages use `createSelectGroup()` + the `group`/`id` props instead of an `openSelect` state; (2) kept-alive pages render once — `App`'s `TabPanel` memoizes the page element, so a switch only flips `hidden` (255 ms → 30 ms to first frame in dev). A settings change still re-renders that one page (~170 ms in dev, <7 ms in production); fixing it means memoized section components. To measure the real dev renderer, start it with `npx electron-vite dev -- --remote-debugging-port=9224` and drive CDP — the window must be visible or `requestAnimationFrame` stalls (`document.visibilityState === "hidden"` when occluded; pin it topmost for the run).
 
 ## i18n
 

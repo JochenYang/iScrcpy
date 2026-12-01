@@ -1,4 +1,4 @@
-import { useCallback, useState, useEffect, type ReactNode } from "react";
+import { memo, useCallback, useMemo, useState, useEffect, type ReactNode } from "react";
 import TitleBar from "./components/TitleBar";
 import Sidebar, { SidebarInset } from "./components/Sidebar";
 import DevicePage from "./pages/DevicePage";
@@ -14,6 +14,23 @@ import { useDeviceEvents } from "./hooks/useDeviceEvents";
 import "./i18n"; // Initialize i18n
 
 export type TabType = "devices" | "display" | "encoding" | "server" | "settings" | "about";
+
+/**
+ * A kept-alive page renders once; a switch only flips `hidden`. Without the memo the
+ * page element is recreated on every App render, so React re-renders every mounted
+ * page per switch (~190 ms of jsxDEV work under the React dev build, ~140 ms to the
+ * first frame).
+ */
+const TabPanel = memo(function TabPanel({
+  render,
+  active,
+}: {
+  render: () => ReactNode;
+  active: boolean;
+}) {
+  const content = useMemo(() => render(), [render]);
+  return <div hidden={!active}>{content}</div>;
+});
 
 const TABS: ReadonlyArray<{ id: TabType; render: () => ReactNode }> = [
   { id: "devices", render: () => <DevicePage /> },
@@ -128,9 +145,7 @@ function App() {
         />
         <SidebarInset>
           {TABS.filter((tab) => mountedTabs.has(tab.id)).map((tab) => (
-            <div key={tab.id} hidden={tab.id !== activeTab}>
-              {tab.render()}
-            </div>
+            <TabPanel key={tab.id} render={tab.render} active={tab.id === activeTab} />
           ))}
         </SidebarInset>
       </div>
