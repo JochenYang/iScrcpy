@@ -39,7 +39,9 @@
       "device": "已连接",
       "unauthorized": "未授权",
       "offline": "离线",
-      "starting": "启动中…"
+      "starting": "启动中…",
+      "started": "已开始投屏",
+      "stopped": "已停止投屏"
     },
     "enableWifi": "启用 WiFi",
     "record": "开始录制",

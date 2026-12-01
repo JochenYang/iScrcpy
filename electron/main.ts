@@ -2178,11 +2178,8 @@ ipcMain.handle(
     await stopTrackedProcess(deviceProcesses, deviceId);
     clearSessionOverrides(deviceSessionOverrides, deviceId);
 
-    // 通知渲染进程更新状态
-    if (mainWindow) {
-      mainWindow.webContents.send("scrcpy-exit", deviceId);
-    }
-
+    // The process exit handler emits `scrcpy-exit`; do not send a second event here,
+    // or the renderer may show both "disconnected" and the intentional "stopped" toast.
     // Note: We do NOT call ADB disconnect here
     // The ADB connection should remain for future reconnections
     // Only the screen mirroring (scrcpy) is stopped

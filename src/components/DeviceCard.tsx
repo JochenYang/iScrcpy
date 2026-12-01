@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { motion, useReducedMotion } from "motion/react";
 import {
@@ -15,7 +15,7 @@ import { useDeviceStore } from "../store/deviceStore";
 import { electronAPI } from "../utils/electron";
 import { showToast, showSuccess, showError } from "../utils/toast";
 import { Button } from "@/components/motion/button/base";
-import { StatefulButton } from "@/components/motion/button/stateful";
+import { TextMorph } from "@/components/motion/text-morph";
 import { MuteToggle } from "@/components/motion/mute-toggle";
 import { StatusIcon, type StatusIconStatus } from "@/components/motion/status-icon";
 import { Tooltip } from "@/components/motion/tooltip";
@@ -29,6 +29,7 @@ interface DeviceCardProps {
   isConnected: boolean; // ADB connected
   isMirroring: boolean; // Currently mirroring
   isConnecting: boolean; // Connect request in flight
+  isStopping?: boolean; // Stop request in flight (shows the completed state while it settles)
   onConnect: (deviceId: string, options?: RecordOptions) => void;
   onDisconnect: (deviceId: string) => void;
   onEnableWifi?: (deviceId: string) => void;
@@ -62,6 +63,7 @@ function arePropsEqual(
   if (prevProps.isConnected !== nextProps.isConnected) return false;
   if (prevProps.isMirroring !== nextProps.isMirroring) return false;
   if (prevProps.isConnecting !== nextProps.isConnecting) return false;
+  if (Boolean(prevProps.isStopping) !== Boolean(nextProps.isStopping)) return false;
 
   // Reference type check (callback functions)
   if (prevProps.onConnect !== nextProps.onConnect) return false;
@@ -83,6 +85,7 @@ export default React.memo(function DeviceCard({
   isConnected,
   isMirroring,
   isConnecting,
+  isStopping = false,
   onConnect,
   onDisconnect,
   onEnableWifi,
@@ -101,6 +104,38 @@ export default React.memo(function DeviceCard({
   const isRecording = recordingDevices.includes(device.id);
   const audioEnabled = isAudioEnabled(device.id);
   const isCameraActive = isCameraActiveFn(device.id);
+
+  // Keep the completed start state on screen long enough for the success morph to play.
+  // Starting scrcpy opens its own native window and hides this one; in that case wait for
+  // the user to come back before morphing, otherwise the animation runs in the background
+  // and is either over or jumps frames by the time it is seen.
+  const wasMirroring = useRef(isMirroring);
+  const [justStarted, setJustStarted] = useState(false);
+  useEffect(() => {
+    const started = isMirroring && !wasMirroring.current;
+    wasMirroring.current = isMirroring;
+    if (!started) return;
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const begin = () => {
+      if (document.visibilityState !== "visible") return;
+      setJustStarted(true);
+      timer = setTimeout(() => setJustStarted(false), 1200);
+      document.removeEventListener("visibilitychange", begin);
+      window.removeEventListener("focus", begin);
+    };
+    if (document.visibilityState === "visible") {
+      begin();
+    } else {
+      document.addEventListener("visibilitychange", begin);
+      window.addEventListener("focus", begin);
+    }
+    return () => {
+      if (timer) clearTimeout(timer);
+      document.removeEventListener("visibilitychange", begin);
+      window.removeEventListener("focus", begin);
+    };
+  }, [isMirroring]);
 
   // ADB state drives the icon only; mirroring is expressed by the badge.
   const statusIconStatus: StatusIconStatus =
@@ -189,7 +224,7 @@ export default React.memo(function DeviceCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2, ease: EASE_OUT }}
       className={cn(
-        "flex items-center gap-4 rounded-2xl border border-border bg-card p-4",
+        "flex items-center gap-4 rounded-2xl border border-border bg-card p-4 transition-colors duration-200",
         isMirroring && "border-destructive/40"
       )}
     >
@@ -329,60 +364,65 @@ export default React.memo(function DeviceCard({
           </>
         )}
 
-        {/* Connect/Disconnect button */}
-        {isMirroring ? (
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => onDisconnect(device.id)}
-          >
-            {t("devices.disconnect")}
-          </Button>
-        ) : (
-          <>
-            {onRemove && (
-              <Tooltip content={t("devices.remove")} side="top">
-                <Button
-                  variant="outline"
-                  size="icon"
-                  aria-label={t("devices.remove")}
-                  onClick={() => onRemove(device.id)}
-                  className="hover:bg-destructive/10 hover:text-destructive"
-                >
-                  <Trash2 size={14} />
-                </Button>
-              </Tooltip>
-            )}
-            <StatefulButton
-              size="sm"
-              state={isConnecting ? "loading" : "idle"}
-              loadingText={t("devices.status.starting")}
-              onClick={() => {
-                if (isConnected) {
-                  onConnect(device.id);
-                } else {
-                  if (device.type === "usb") {
-                    // USB device offline, need physical connection
-                    showToast(t("devices.toast.connectUsbDevice"));
-                  } else {
-                    // WiFi device offline, check if previously connected via USB
-                    const isPreviouslyConnected = device.status !== "offline";
-                    if (isPreviouslyConnected) {
-                      // Device was connected before, likely WiFi disconnected
-                      showToast(t("devices.toast.wifiDisconnected"));
-                    } else {
-                      // New device, prompt to enable WiFi mode via USB
-                      showToast(t("devices.toast.enableWifiFirst"));
-                    }
-                    onConnect(device.id);
-                  }
-                }
-              }}
+        {/* Primary action: one persistent Button, same TextMorph idiom as Display settings'
+            save button. Swapping component types here used to cut the rebound/success short. */}
+        {!isMirroring && !isStopping && onRemove && (
+          <Tooltip content={t("devices.remove")} side="top">
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label={t("devices.remove")}
+              onClick={() => onRemove(device.id)}
+              className="hover:bg-destructive/10 hover:text-destructive"
             >
-              {t("devices.connect")}
-            </StatefulButton>
-          </>
+              <Trash2 size={14} />
+            </Button>
+          </Tooltip>
         )}
+        <Button
+          variant={isMirroring || isStopping ? "secondary" : "primary"}
+          size="sm"
+          disabled={isConnecting || isStopping || justStarted}
+          onClick={() => {
+            if (isMirroring) {
+              onDisconnect(device.id);
+              return;
+            }
+            if (isConnected) {
+              onConnect(device.id);
+            } else if (device.type === "usb") {
+              showToast(t("devices.toast.connectUsbDevice"));
+            } else {
+              if (device.status !== "offline") {
+                showToast(t("devices.toast.wifiDisconnected"));
+              } else {
+                showToast(t("devices.toast.enableWifiFirst"));
+              }
+              onConnect(device.id);
+            }
+          }}
+          className={cn(
+            // Fixed width: TextMorph still slides the glyphs, but the flex row must not
+            // reflow every sibling icon on each frame of the width spring. No disabled
+            // dimming: the label morphs (started → stop) must play on a solid button.
+            "w-28 shrink-0 justify-center disabled:opacity-100 disabled:cursor-default",
+            isMirroring && !isStopping
+              ? "border-destructive/40 text-destructive hover:border-destructive/60 hover:bg-destructive/10"
+              : undefined
+          )}
+        >
+          {/* No "starting…" step on purpose: one label change (start → started) reads as
+              one motion; a loading label in between made the transition look jumpy. */}
+          <TextMorph>
+            {isStopping
+              ? t("devices.status.stopped")
+              : justStarted
+                ? t("devices.status.started")
+                : isMirroring
+                  ? t("devices.disconnect")
+                  : t("devices.connect")}
+          </TextMorph>
+        </Button>
       </div>
     </motion.div>
   );

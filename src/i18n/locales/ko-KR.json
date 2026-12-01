@@ -39,7 +39,9 @@
       "device": "연결됨",
       "unauthorized": "승인되지 않음",
       "offline": "오프라인",
-      "starting": "시작 중…"
+      "starting": "시작 중…",
+      "started": "미러링 시작",
+      "stopped": "미러링 중지"
     },
     "enableWifi": "WiFi 활성화",
     "record": "녹화",

@@ -39,7 +39,9 @@
       "device": "Bağlandı",
       "unauthorized": "Yetkisiz",
       "offline": "Çevrimdışı",
-      "starting": "Başlatılıyor..."
+      "starting": "Başlatılıyor...",
+      "started": "Yansıtma başladı",
+      "stopped": "Yansıtma durdu"
     },
     "enableWifi": "WiFi'yi Etkinleştir",
     "record": "Kaydet",

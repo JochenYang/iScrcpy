@@ -39,7 +39,9 @@
       "device": "接続済み",
       "unauthorized": "未認証",
       "offline": "オフライン",
-      "starting": "起動中…"
+      "starting": "起動中…",
+      "started": "ミラー開始",
+      "stopped": "ミラー停止"
     },
     "enableWifi": "WiFi有効化",
     "record": "録画",

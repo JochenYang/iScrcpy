@@ -39,7 +39,9 @@
       "device": "Conectado",
       "unauthorized": "No autorizado",
       "offline": "Desconectado",
-      "starting": "Iniciando..."
+      "starting": "Iniciando...",
+      "started": "Duplicación iniciada",
+      "stopped": "Duplicación detenida"
     },
     "enableWifi": "Habilitar WiFi",
     "record": "Grabar",

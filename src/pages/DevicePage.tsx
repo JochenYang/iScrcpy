@@ -36,6 +36,7 @@ export default function DevicePage() {
   const [showWifiInput, setShowWifiInput] = useState(false);
   const [fileManagerDevice, setFileManagerDevice] = useState<{id: string; name: string} | null>(null);
   const [isInitializing, setIsInitializing] = useState(true);
+  const [stoppingDevices, setStoppingDevices] = useState<ReadonlySet<string>>(() => new Set());
 
   const connectDevice = useCallback(async (deviceId: string, _options?: { record?: boolean; recordAudio?: boolean; camera?: boolean }) => {
     const {
@@ -47,7 +48,9 @@ export default function DevicePage() {
 
     addConnectingDevice(deviceId);
     try {
-      const device = devices.find((d) => d.id === deviceId);
+      // Read from the store, not the render closure: a `devices` dependency would make
+      // this callback a new reference on every poll and re-render every card with it.
+      const device = useDeviceStore.getState().devices.find((d) => d.id === deviceId);
       const result = await electronAPI.connectDevice(deviceId);
       if (result.success) {
         addMirroringDevice(deviceId);
@@ -84,21 +87,46 @@ export default function DevicePage() {
     } finally {
       removeConnectingDevice(deviceId);
     }
-  }, [devices, addMirroringDevice, setAudioEnabled, t]);
+  }, [addMirroringDevice, setAudioEnabled, t]);
 
   const disconnectDevice = useCallback(async (deviceId: string) => {
-    const result = await electronAPI.disconnectDevice(deviceId);
-    if (result.success) {
-      removeMirroringDevice(deviceId);
-      const device = devices.find((d) => d.id === deviceId);
-      showToast(
-        t("devices.toast.screenMirroringStopped", {
-          deviceName: device?.name || deviceId,
-        })
-      );
-      await loadDevices({ silent: true });
+    // Optimistic removal first: the scrcpy process exit arrives while the IPC is still
+    // in flight, and the exit listener must not also toast "disconnected".
+    setStoppingDevices((prev) => new Set(prev).add(deviceId));
+    removeMirroringDevice(deviceId);
+    try {
+      const result = await electronAPI.disconnectDevice(deviceId);
+      const device = useDeviceStore.getState().devices.find((d) => d.id === deviceId);
+      if (result.success) {
+        showToast(
+          t("devices.toast.screenMirroringStopped", {
+            deviceName: device?.name || deviceId,
+          })
+        );
+      } else {
+        addMirroringDevice(deviceId);
+        showToast(t("devices.toast.screenMirroringFailed"));
+        // Roll the button back right away: "stopped" with a "mirroring" badge reads wrong.
+        setStoppingDevices((prev) => {
+          const next = new Set(prev);
+          next.delete(deviceId);
+          return next;
+        });
+      }
+      // No immediate loadDevices here: stopping mirroring does not change ADB state (the
+      // tracker owns that), and a full list re-render on this frame made the toast hitch
+      // while scrcpy's window was being torn down.
+    } finally {
+      // Keep the completed state on the button long enough for its morph to settle.
+      setTimeout(() => {
+        setStoppingDevices((prev) => {
+          const next = new Set(prev);
+          next.delete(deviceId);
+          return next;
+        });
+      }, 600);
     }
-  }, [devices, removeMirroringDevice, t]);
+  }, [addMirroringDevice, removeMirroringDevice, t]);
 
   const handleRemoveDevice = useCallback((deviceId: string) => {
     // Remove from knownDevices and add to removedDevices
@@ -114,34 +142,38 @@ export default function DevicePage() {
     }
   }, [t]);
 
-  // Quick action handlers
+  // Quick action handlers — optimistic like disconnectDevice: the IPC restarts scrcpy and
+  // takes 100–500 ms; the control should answer the click at once and roll back on failure.
   const startRecord = useCallback(async (deviceId: string) => {
+    addRecordingDevice(deviceId);
     const result = await electronAPI.startRecording(deviceId);
     if (result.success) {
-      addRecordingDevice(deviceId);
       showToast(t("devices.toast.recordingStarted"));
     } else {
+      removeRecordingDevice(deviceId);
       showToast(result.error || t("devices.toast.unknownError"));
     }
-  }, [addRecordingDevice, t]);
+  }, [addRecordingDevice, removeRecordingDevice, t]);
 
   const stopRecord = useCallback(async (deviceId: string) => {
+    removeRecordingDevice(deviceId);
     const result = await electronAPI.stopRecording(deviceId);
     if (result.success) {
-      removeRecordingDevice(deviceId);
       showToast(t("devices.toast.recordingStopped"));
     } else {
+      addRecordingDevice(deviceId);
       showToast(result.error || t("devices.toast.unknownError"));
     }
-  }, [removeRecordingDevice, t]);
+  }, [addRecordingDevice, removeRecordingDevice, t]);
 
   const toggleAudio = useCallback(async (deviceId: string, enabled: boolean) => {
+    setAudioEnabled(deviceId, enabled);
     const result = await electronAPI.toggleAudio(deviceId, enabled);
     if (result.success) {
-      setAudioEnabled(deviceId, enabled);
       const status = enabled ? t("devices.toast.audioToggled").replace("{status}", t("devices.audio").toLowerCase()) : t("devices.toast.audioToggled").replace("{status}", "关闭");
       showToast(status);
     } else {
+      setAudioEnabled(deviceId, !enabled);
       showToast(result.error || t("devices.toast.unknownError"));
     }
   }, [setAudioEnabled, t]);
@@ -357,6 +389,7 @@ export default function DevicePage() {
                 isConnected={device.status === "device"}
                 isMirroring={mirroringDevices.includes(device.id)}
                 isConnecting={connectingDevices.includes(device.id)}
+                isStopping={stoppingDevices.has(device.id)}
                 onConnect={connectDevice}
                 onDisconnect={disconnectDevice}
                 onEnableWifi={enableWifiMode}
@@ -430,6 +463,7 @@ export default function DevicePage() {
                 isConnected={device.status === "device"}
                 isMirroring={mirroringDevices.includes(device.id)}
                 isConnecting={connectingDevices.includes(device.id)}
+                isStopping={stoppingDevices.has(device.id)}
                 onConnect={connectDevice}
                 onDisconnect={disconnectDevice}
                 onStartRecord={startRecord}

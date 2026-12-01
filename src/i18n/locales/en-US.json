@@ -39,7 +39,9 @@
       "device": "Connected",
       "unauthorized": "Unauthorized",
       "offline": "Offline",
-      "starting": "Starting..."
+      "starting": "Starting...",
+      "started": "Mirroring started",
+      "stopped": "Mirroring stopped"
     },
     "enableWifi": "Enable WiFi",
     "record": "Record",
