@@ -1182,6 +1182,16 @@ function createWindow(): void {
   if (!app.isPackaged) {
     mainWindow.loadURL("http://localhost:5173");
     mainWindow.webContents.openDevTools();
+    // Chromium's DevTools attach moves document.activeElement onto the page's first
+    // focusable element (the title-bar sidebar toggle). When the window regains focus
+    // that element matches :focus-visible and draws a focus ring nobody asked for at
+    // startup. Hand the focus back to the document once DevTools is up; later
+    // DevTools↔window switches do not move it again.
+    mainWindow.webContents.once("devtools-opened", () => {
+      mainWindow?.webContents
+        .executeJavaScript("document.activeElement instanceof HTMLElement && document.activeElement.blur()")
+        .catch((error: unknown) => logger.warn("DevTools focus reset failed:", error));
+    });
   } else {
     mainWindow.loadFile(path.join(__dirname, "../renderer/index.html"));
   }

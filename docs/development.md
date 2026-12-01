@@ -71,7 +71,7 @@ npx shadcn@latest add @beui/<slug> --yes --overwrite
 
 | File | Patch | Why |
 |---|---|---|
-| `src/components/motion/select.tsx` | `selectSound` imported from `@/lib/sounds/select` | ships with a self-import (beUI bug) |
+| `src/components/motion/select.tsx` | `selectSound` imported from `@/lib/sounds/select`; `useOnOpen(open, () => setGlide(false))` in `SelectContent` | ships with a self-import (beUI bug); without the reset the highlight pill springs up from the panel's unfolding position instead of landing on the selected option |
 | `src/components/motion/animated-sidebar/menu-button.tsx` | active pill `bg-primary/15` + `text-primary`; `rounded-xl` when collapsed; `justify-center px-0` when collapsed and the label is `absolute`; no native `title` | brand tint, centred rail icon, no native tooltips |
 | `src/components/motion/animated-sidebar.tsx` (`AnimatedSidebarMenu`) | pill class read from `useAnimatedSidebarPanel()` (`rounded-xl` collapsed / `rounded-full` expanded) | hardcoded `rounded-full` ignores the collapsed rail |
 | `src/components/motion/switch.tsx` | `userInteracted` ref → `transition.layout` duration 0 until first click | async settings load otherwise slides the thumb ("drift") |
@@ -80,6 +80,7 @@ npx shadcn@latest add @beui/<slug> --yes --overwrite
 | `src/components/motion/mute-toggle.tsx` | `forwardRef`; `h-8 w-8` default | Tooltip wrapping, match neighbouring icon buttons |
 | `src/components/motion/status-icon.tsx` | `text-success / text-warning / text-destructive` | match badge colours |
 | `src/components/motion/download-button.tsx` | dropping arrow and drifting stripes use `animate-download-drop` / `animate-download-drift` (CSS keyframes defined in `index.css`); `STRIPE` / `DROP` / `DRIFT` constants and the `EASE_IN` import removed | motion loops freeze inside the update dialog |
+| `src/components/motion/text-morph.tsx` | `measureGlyphs()` returns null while the root is not laid out (`offsetWidth === 0`); a `ResizeObserver` on the root re-measures when it is | keep-alive tabs hide pages with `display: none`, which reads every box as 0 — a morph (or the idle pre-mount) while hidden otherwise springs the box to width 0 and the save button collapses into a circle |
 
 Conventions that are not patches but rules:
 
@@ -91,6 +92,10 @@ Conventions that are not patches but rules:
 ## Diagnosing animation problems
 
 Do not reason from registry keys or hidden windows. `MinAnimate`/`VisualFXSetting` do not map to Chromium's `prefers-reduced-motion`, and a `BrowserWindow({ show: false })` throttles `requestAnimationFrame` to ~0, which stalls motion's frame loop and fakes a "frozen" component. Reproduce in a **visible** window that loads the real compiled CSS (`out/renderer/assets/index-*.css`); a bare esbuild bundle has no Tailwind, so class-based animation reads `none`.
+
+## Dev startup focus ring
+
+Opening DevTools as a **separate window** makes Chromium move `document.activeElement` onto the page's first focusable element (the title-bar sidebar toggle). When the main window regains focus that element matches `:focus-visible` and draws a ring at startup; React code does not focus anything. Docked DevTools does not do this and packaged builds have no DevTools, so it is dev-only. `createWindow` blurs the element on `devtools-opened` in `electron/main.ts` — remove that and the ring comes back. To re-probe: after `openDevTools`, read `document.activeElement` and `matches(":focus-visible")` through `webContents.executeJavaScript` in a visible window.
 
 ## i18n
 

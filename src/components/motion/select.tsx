@@ -29,6 +29,7 @@ import { MENU_ITEM_CLASS, MenuItemHighlight } from "@/components/motion/menu/men
 import { EASE_OUT } from "@/lib/ease";
 import { type DismissReason, useDismiss } from "@/lib/hooks/use-dismiss";
 import { type ListboxRow, useListbox } from "@/lib/hooks/use-listbox";
+import { useOnOpen } from "@/lib/hooks/use-on-open";
 import { useSound } from "@/lib/sound";
 import { closeSound } from "@/lib/sounds/close";
 import { openSound } from "@/lib/sounds/open";
@@ -445,6 +446,10 @@ export function SelectContent({ className, children }: SelectContentProps) {
     list: panelRef,
   });
   const [glide, setGlide] = useState(true);
+  // Land the highlight on the selected option the instant the list opens. With glide
+  // still on, the shared-layout pill springs up from the panel's unfolding position
+  // instead of sitting where the check is; gliding resumes on the first pointer move.
+  useOnOpen(open, () => setGlide(false));
   const active = useMemo<ActiveOption>(
     () => ({ activeId, glide, setActive: moveTo }),
     [activeId, glide, moveTo],

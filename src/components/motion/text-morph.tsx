@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, animate, motion, useReducedMotion } from "motion/react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { EASE_OUT, SPRING_LAYOUT, SPRING_SWAP } from "@/lib/ease";
 import { cn } from "@/lib/utils";
 
@@ -136,6 +136,28 @@ function drawnX(el: HTMLElement) {
 }
 
 /**
+ * Each glyph's layout x inside the root (transforms excluded) plus the root's
+ * natural width; null while the root is not laid out. Keep-alive pages are
+ * hidden with `display: none`, which reads every box as 0: a morph that runs
+ * while hidden must not record those zeros, or the box springs to width 0 and
+ * stays there (a button collapses to its padding).
+ */
+function measureGlyphs(
+  root: HTMLElement | null,
+  glyphs: Glyph[],
+  nodes: Map<number, HTMLSpanElement>,
+): { positions: Map<number, number>; width: number } | null {
+  if (!root || root.offsetWidth === 0) return null;
+  const origin = root.getBoundingClientRect().left;
+  const positions = new Map<number, number>();
+  for (const glyph of glyphs) {
+    const el = nodes.get(glyph.id);
+    if (el) positions.set(glyph.id, el.getBoundingClientRect().left - origin - drawnX(el));
+  }
+  return { positions, width: root.offsetWidth };
+}
+
+/**
  * Morphs one string into another. Letters the two strings share (paired by
  * their longest common subsequence) glide on a spring from where they are
  * drawn to their new place. Letters that leave ride along with their nearest
@@ -159,19 +181,19 @@ export function TextMorph({ children: text, className }: TextMorphProps) {
   // Each glyph's layout x inside the root from the last commit, transforms excluded.
   const layout = useRef(new Map<number, number>());
   const [width, setWidth] = useState<number>();
+  // The ResizeObserver below outlives the render that created it; read the morph through a ref.
+  const morphRef = useRef(current);
+  morphRef.current = current;
 
   useLayoutEffect(() => {
-    const root = rootRef.current;
-    if (!root) return;
-    const origin = root.getBoundingClientRect().left;
-    const next = new Map<number, number>();
-    for (const glyph of current.glyphs) {
-      const el = nodes.current.get(glyph.id);
-      if (el) next.set(glyph.id, el.getBoundingClientRect().left - origin - drawnX(el));
-    }
+    // Not laid out (keep-alive tab hidden with `display: none`): skip this pass,
+    // the observer below re-measures once the page is shown again.
+    const measured = measureGlyphs(rootRef.current, current.glyphs, nodes.current);
+    if (!measured) return;
     const before = layout.current;
+    const next = measured.positions;
     layout.current = next;
-    setWidth(root.offsetWidth);
+    setWidth(measured.width);
     if (reduce || before.size === 0) return;
 
     const travel = (id: number) => {
@@ -201,6 +223,22 @@ export function TextMorph({ children: text, className }: TextMorphProps) {
       if (el && Math.abs(shift) > 0.5) animate(el, { x: drawnX(el) + shift }, SPRING_LAYOUT);
     }
   }, [current, reduce]);
+
+  // A page mounted hidden, or shown again after a morph ran while it was
+  // hidden, has its glyphs in place but a stale box width: catch up once it
+  // is laid out.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      const measured = measureGlyphs(root, morphRef.current.glyphs, nodes.current);
+      if (!measured) return;
+      layout.current = measured.positions;
+      setWidth(measured.width);
+    });
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, []);
 
   return (
     <motion.span

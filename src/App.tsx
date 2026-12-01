@@ -1,4 +1,4 @@
-import { useCallback, useState, useEffect } from "react";
+import { useCallback, useState, useEffect, type ReactNode } from "react";
 import TitleBar from "./components/TitleBar";
 import Sidebar, { SidebarInset } from "./components/Sidebar";
 import DevicePage from "./pages/DevicePage";
@@ -15,8 +15,50 @@ import "./i18n"; // Initialize i18n
 
 export type TabType = "devices" | "display" | "encoding" | "server" | "settings" | "about";
 
+const TABS: ReadonlyArray<{ id: TabType; render: () => ReactNode }> = [
+  { id: "devices", render: () => <DevicePage /> },
+  { id: "display", render: () => <DisplayPage /> },
+  { id: "encoding", render: () => <EncodingPage /> },
+  { id: "server", render: () => <ServerPage /> },
+  { id: "settings", render: () => <LogsPage /> },
+  { id: "about", render: () => <AboutPage /> },
+];
+
+/**
+ * Mount a page once and keep it: switching tabs then only toggles `hidden`, which costs
+ * nothing. Mounting the settings pages is expensive (DisplayPage alone is ~90 ms because
+ * of ~150 beUI/motion nodes), and paying that on every click read as a stutter.
+ * Unvisited pages are pre-mounted during idle time after startup so the first click is
+ * instant too; pages keep their state (scroll, half-edited inputs) across switches.
+ */
+function useKeepAliveTabs(activeTab: TabType) {
+  const [mounted, setMounted] = useState<ReadonlySet<TabType>>(() => new Set(["devices"]));
+
+  useEffect(() => {
+    setMounted((current) => (current.has(activeTab) ? current : new Set(current).add(activeTab)));
+  }, [activeTab]);
+
+  useEffect(() => {
+    const hasIdle = typeof window.requestIdleCallback === "function";
+    const mount = (id: TabType) => setMounted((current) => new Set(current).add(id));
+    const handles = TABS.filter((tab) => tab.id !== "devices").map((tab, index) =>
+      hasIdle
+        ? window.requestIdleCallback(() => mount(tab.id), { timeout: 3000 + index * 500 })
+        : window.setTimeout(() => mount(tab.id), 500 + index * 200),
+    );
+    return () => {
+      handles.forEach((handle) =>
+        hasIdle ? window.cancelIdleCallback?.(handle) : window.clearTimeout(handle),
+      );
+    };
+  }, []);
+
+  return mounted;
+}
+
 function App() {
   const [activeTab, setActiveTab] = useState<TabType>("devices");
+  const mountedTabs = useKeepAliveTabs(activeTab);
   const [showCloseConfirm, setShowCloseConfirm] = useState(false);
   const [isQuitting, setIsQuitting] = useState(false);
   // The toggle lives in the title bar, so the shell owns the width state.
@@ -71,25 +113,6 @@ function App() {
     }
   };
 
-  const renderContent = () => {
-    switch (activeTab) {
-      case "devices":
-        return <DevicePage />;
-      case "display":
-        return <DisplayPage />;
-      case "encoding":
-        return <EncodingPage />;
-      case "server":
-        return <ServerPage />;
-      case "settings":
-        return <LogsPage />;
-      case "about":
-        return <AboutPage />;
-      default:
-        return <DevicePage />;
-    }
-  };
-
   return (
     <div className="flex h-screen flex-col bg-background text-foreground">
       <TitleBar
@@ -103,7 +126,13 @@ function App() {
           collapsed={sidebarCollapsed}
           onCollapsedChange={setSidebarCollapsed}
         />
-        <SidebarInset>{renderContent()}</SidebarInset>
+        <SidebarInset>
+          {TABS.filter((tab) => mountedTabs.has(tab.id)).map((tab) => (
+            <div key={tab.id} hidden={tab.id !== activeTab}>
+              {tab.render()}
+            </div>
+          ))}
+        </SidebarInset>
       </div>
       <CloseConfirmDialog
         open={showCloseConfirm}

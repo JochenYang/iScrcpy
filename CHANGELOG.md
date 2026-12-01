@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Upgraded to React 19 (`react`, `react-dom`, `@types/react`); `next-themes` replaced by a small in-repo theme provider
 - Device status now follows ADB tracker `add`/`change`/`remove` events with a closed `DeviceStatus` union; IPC listeners are mounted once at app level; stale devices flip to offline after a 15 s grace window; startup validates persisted history against ADB
 - All child processes are started through `execFile`/`spawn` argument arrays; settings-derived scrcpy/adb paths are no longer interpolated into shell strings
-- Production builds remove Electron's default menu and block DevTools chords
+- Production builds remove Electron's default menu, set `devTools: false` and block DevTools chords
 
 ### Fixed
 
