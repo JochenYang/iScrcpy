@@ -1,6 +1,7 @@
 {
   "app": {
-    "name": "iScrcpy"
+    "name": "iScrcpy",
+    "slogan": "Miroir, enregistrement et contrôle, tout en un seul endroit"
   },
   "sidebar": {
     "devices": "Appareils",

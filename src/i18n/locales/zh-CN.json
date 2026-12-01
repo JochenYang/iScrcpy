@@ -1,6 +1,7 @@
 {
   "app": {
-    "name": "iScrcpy"
+    "name": "iScrcpy",
+    "slogan": "投屏、录制、操控，一站到位"
   },
   "sidebar": {
     "devices": "设备",

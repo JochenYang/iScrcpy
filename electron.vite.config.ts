@@ -1,12 +1,44 @@
 import { defineConfig, externalizeDepsPlugin } from "electron-vite";
 import react from "@vitejs/plugin-react";
-import { existsSync, readFileSync } from "fs";
-import { resolve } from "path";
+import { existsSync, readdirSync, readFileSync } from "fs";
+import { join, resolve } from "path";
 import type { Plugin } from "vite";
 import { inlineScriptCspHash } from "./electron/cspHash";
 
 // Get port from environment or use default 5173
 const port = parseInt(process.env.PORT || "5173", 10);
+
+/**
+ * The splash is on screen before the bundle (and its i18n) exists, so its slogan is picked by
+ * index.html's inline script from the locale strings injected here (`app.slogan` in
+ * src/i18n/locales/*.json — the single source; the script only holds the placeholder). Runs in
+ * dev and build; the CSP plugin below hashes the final script.
+ */
+function splashSlogans(): Plugin {
+  const localesDir = resolve(__dirname, "src/i18n/locales");
+  const slogans = Object.fromEntries(
+    readdirSync(localesDir)
+      .filter((file) => file.endsWith(".json"))
+      .sort()
+      .map((file) => {
+        const slogan = JSON.parse(readFileSync(join(localesDir, file), "utf8")).app?.slogan;
+        if (typeof slogan !== "string" || !slogan.trim()) throw new Error(`${file}: app.slogan is missing`);
+        return [file.replace(/\.json$/, ""), slogan];
+      }),
+  );
+  return {
+    name: "iscrcpy-splash-slogans",
+    transformIndexHtml: {
+      order: "pre",
+      handler(html) {
+        if (!html.includes("__ISCRCPY_SPLASH_SLOGANS__")) {
+          throw new Error("index.html: __ISCRCPY_SPLASH_SLOGANS__ placeholder not found");
+        }
+        return html.replace("__ISCRCPY_SPLASH_SLOGANS__", JSON.stringify(slogans));
+      },
+    },
+  };
+}
 
 /**
  * Production CSP for the renderer. Dev is left alone on purpose: Vite's HMR
@@ -111,7 +143,7 @@ export default defineConfig({
         input: resolve(__dirname, "index.html"),
       },
     },
-    plugins: [react(), contentSecurityPolicy()],
+    plugins: [splashSlogans(), react(), contentSecurityPolicy()],
     resolve: {
       alias: {
         "@": resolve(__dirname, "src"),

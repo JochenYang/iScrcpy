@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The update dialog renders release notes as formatted text (section headings, bullet lists, inline code and bold) instead of raw markdown; the GitHub Release body keeps the same markdown
+- The startup splash shows a slogan under the wordmark ("投屏、录制、操控，一站到位" / "Mirror, record, control — all in one place") in the OS language, fading in 0.6 s after the wordmark; the seven strings live with the other i18n strings (`app.slogan`) and are injected into the pre-bundle splash by the build
 
 ### Fixed
 

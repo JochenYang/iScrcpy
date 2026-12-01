@@ -1,6 +1,7 @@
 {
   "app": {
-    "name": "iScrcpy"
+    "name": "iScrcpy",
+    "slogan": "Yansıtma, kayıt ve kontrol tek yerde"
   },
   "sidebar": {
     "devices": "Cihazlar",

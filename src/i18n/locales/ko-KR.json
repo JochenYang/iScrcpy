@@ -1,6 +1,7 @@
 {
   "app": {
-    "name": "iScrcpy"
+    "name": "iScrcpy",
+    "slogan": "미러링, 녹화, 조작을 한곳에서"
   },
   "sidebar": {
     "devices": "기기",

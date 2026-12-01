@@ -1,6 +1,7 @@
 {
   "app": {
-    "name": "iScrcpy"
+    "name": "iScrcpy",
+    "slogan": "Espejo, grabación y control, todo en un lugar"
   },
   "sidebar": {
     "devices": "Dispositivos",

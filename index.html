@@ -25,6 +25,20 @@
           dark = localStorage.getItem("theme") !== "light";
         } catch (_) {}
         document.documentElement.classList.add(dark ? "dark" : "light");
+        // Splash slogan in the OS language: the bundle's i18n is not loaded yet, so the build
+        // injects the seven locale strings (app.slogan) here and the closest language wins;
+        // the product fallback (i18n fallbackLng) is zh-CN. The element is parsed after this
+        // script, hence DOMContentLoaded — well before the slogan fades in at 0.6 s.
+        var slogans = __ISCRCPY_SPLASH_SLOGANS__;
+        var lang = String(navigator.language || "").toLowerCase();
+        var pick =
+          Object.keys(slogans).filter(function (code) {
+            return lang === code.toLowerCase() || lang.indexOf(code.toLowerCase().split("-")[0]) === 0;
+          })[0] || "zh-CN";
+        document.addEventListener("DOMContentLoaded", function () {
+          var slogan = document.getElementById("splash-slogan");
+          if (slogan) slogan.textContent = slogans[pick];
+        });
         // If the bundle or the first render throws, uncover the page instead of leaving
         // the splash breathing forever as if it were still loading.
         var reveal = function () {
@@ -114,8 +128,25 @@
           splash-word-in 0.35s ease both,
           beui-text-shimmer 2s linear infinite;
       }
+      .splash-text {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+      }
+      /* Slogan sits under the wordmark and arrives after it, in the OS language. */
+      .splash-slogan {
+        font-size: 13px;
+        letter-spacing: 0.01em;
+        color: var(--muted-foreground);
+        animation: splash-slogan-in 0.5s ease 0.6s both;
+      }
       @keyframes splash-word-in {
         from { opacity: 0; transform: translateY(4px); }
+        to { opacity: 1; transform: none; }
+      }
+      @keyframes splash-slogan-in {
+        from { opacity: 0; transform: translateY(3px); }
         to { opacity: 1; transform: none; }
       }
       @keyframes beui-text-shimmer {
@@ -123,7 +154,7 @@
         to { background-position: -200% 0; }
       }
       @media (prefers-reduced-motion: reduce) {
-        .splash-logo, .splash-word { animation: none; }
+        .splash-logo, .splash-word, .splash-slogan { animation: none; }
         #root, #splash { transition: opacity 0.2s ease; transform: none; }
       }
     </style>
@@ -131,7 +162,10 @@
   <body>
     <div id="splash" aria-hidden="true">
       <img class="splash-logo" src="/src/assets/icon.png" alt="" />
-      <span class="splash-word">iScrcpy</span>
+      <div class="splash-text">
+        <span class="splash-word">iScrcpy</span>
+        <span class="splash-slogan" id="splash-slogan"></span>
+      </div>
     </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
