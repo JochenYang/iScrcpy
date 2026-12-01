@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.3] - 2026-12-01
+
 ### Changed
 
 - Display settings segment switch no longer remounts the pane or re-renders the whole page (beUI `TabsContent` patched to keep one mounted panel; Tabs left uncontrolled): the ~300 ms long frame per switch in development is gone, leaving only the native layout of the shown pane
@@ -15,13 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Mirror card controls now keep one persistent `Button` and morph their label with `TextMorph` (same idiom as Display settings save): 开始投屏 → 已开始投屏 (1.2 s, or as soon as the app is visible again if scrcpy's window took focus) → 断开投屏 → 已停止投屏 (until the stop request settles). No "starting…" step, no component swap mid-rebound, fixed width so the row never reflows; the stop button has a visible destructive hover
+- Stopping mirroring shows one toast again: the renderer removes the mirroring state before the IPC (so the exit listener skips its toast) and the redundant explicit `scrcpy-exit` send was removed; no device list re-fetch on stop, so the toast does not hitch
 - Every button shows the same keyboard focus ring; the Display settings segment tabs are focusable
 - Toasts sit below the title bar and error toasts stay 6 s
 - Logs page asks for confirmation in a beUI dialog instead of the native box, and changing the log level no longer drops keyboard focus
 - Encoder loading no longer pushes the field down; virtual display inputs shake only after the field is left
-- Stopping mirroring no longer re-fetches the whole device list, so the toast does not hitch
-- Mirror card controls now keep one persistent `Button` and morph their label with `TextMorph` (same idiom as Display settings save): fixed button width prevents row reflow, the started state stays 1.2 s (waiting for the app to be visible if scrcpy's window stole focus) and the stopped state stays until the stop request settles, instead of swapping components mid-rebound; the stop button has a visible destructive hover
-- Stopping mirroring shows one toast again: the renderer removes the mirroring state before the IPC (so the exit listener skips its toast) and the redundant explicit `scrcpy-exit` send was removed
 
 ## [1.4.2] - 2026-12-01
 
