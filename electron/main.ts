@@ -147,6 +147,11 @@ function recordExtension(format: string | undefined): string {
   return format === "mp4" ? ".mp4" : ".mkv";
 }
 
+/** scrcpy's own output is debug noise unless the user asked to see it (--print-fps / --verbosity). */
+function scrcpyOutputLogLevel(display: DisplaySettings): "info" | "debug" {
+  return display.printFps || (display.verbosity && display.verbosity !== "info") ? "info" : "debug";
+}
+
 function getDefaultRecordPath(deviceId: string, ext: string = ".mkv"): string {
   const downloadsPath = app.getPath("downloads");
   const fileName = `recording_${deviceId.replace(/[:.]/g, "_")}${ext}`;
@@ -1690,15 +1695,16 @@ ipcMain.handle(
       }
     };
 
-    // Capture scrcpy output for debugging
+    // Capture scrcpy output for debugging (info level when the user asked for fps / verbosity)
+    const outputLevel = scrcpyOutputLogLevel(display);
     proc.stdout?.on("data", (data: Buffer) => {
       const msg = data.toString().trim();
-      logger.debug(`[SCRCPY STDOUT ${deviceId}]: ${msg}`);
+      logger[outputLevel](`[SCRCPY STDOUT ${deviceId}]: ${msg}`);
     });
 
     proc.stderr?.on("data", (data: Buffer) => {
       const msg = data.toString().trim();
-      logger.debug(`[SCRCPY STDERR ${deviceId}]: ${msg}`);
+      logger[outputLevel](`[SCRCPY STDERR ${deviceId}]: ${msg}`);
     });
 
     // Monitor scrcpy process status
@@ -2457,11 +2463,12 @@ async function restartScrcpySession(
 
     deviceProcesses.set(deviceId, { pid: scrcpyPid, proc: newProc });
 
+    const outputLevel = scrcpyOutputLogLevel(display);
     newProc.stdout?.on("data", (data: Buffer) => {
-      logger.debug(`[SCRCPY STDOUT ${deviceId}]: ${data.toString().trim()}`);
+      logger[outputLevel](`[SCRCPY STDOUT ${deviceId}]: ${data.toString().trim()}`);
     });
     newProc.stderr?.on("data", (data: Buffer) => {
-      logger.debug(`[SCRCPY STDERR ${deviceId}]: ${data.toString().trim()}`);
+      logger[outputLevel](`[SCRCPY STDERR ${deviceId}]: ${data.toString().trim()}`);
     });
 
     if (mainWindow) {

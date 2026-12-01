@@ -74,8 +74,6 @@
 | `--list-camera-sizes` 动态尺寸下拉 | 有设备抓到真实输出格式后 |
 | `--camera-ar` 比例选择 | 同上 |
 | 真机验证 T6/T7 | 有设备时 |
-| scrcpy stdout/stderr 以 `debug` 记录，`--print-fps` / `--verbosity` 输出要把日志级别调到调试才可见（zh-CN 文案写「可在日志页查看」） | 审查 P3；要么文案加说明，要么开启时以 info 记录 | 下一批 |
-| Windows 上手改 settings.json 持久化 `aoa` 仍会发射（UI 已置灰不可选） | 审查 P3，概率低 | builder 加平台参数时一并归一 |
 | DisplayPage 命令预览是 builder 的第二份实现（白名单外值与实际 argv 不一致） | pre-existing 模式，本批只同步了 `--new-display` 门控 | 需要时改为复用 builder 输出 |
 | `--start-app=+pkg`（force-stop）与 `--new-display=/240`（仅 dpi）正则比 scrcpy 窄 | 可接受 | — |
 
@@ -87,3 +85,4 @@
 |------|------|------|------|
 | 1–2 构建器 + UI | 2026-11-30 | `test:args` 127 + 29 · tsc×2 0 · lint 0 errors · build 0 · `check-i18n-keys` 0（68 key） | W1–W11 完成 |
 | 3 审查 round 1 | 2026-12-01 | reviewer：`REQUEST_CHANGES`（记录 `.devflow/scrcpy-features/review-round1.md`）。已修：**P1** `--new-display` 与 `--no-video` 同时发射 → scrcpy exit 1（builder 门控 `enableVideo`，UI 置灰 + `needsVideo` 提示，单测 ×3）；**P2** 自定义 `.mp4` 路径 + 默认 mkv 会把 Matroska 写进 `.mp4` 文件名（`resolveRecordPath` 改写扩展名，修复跳过改按 `recordFormat`）、keep-alive 下 DisplayPage 用挂载时的旧值回写 `verbosity/printFps`（保存时剔除这两字段）、解析器噪音泄漏 `"adb"`/`"-"`/`"Some"`（回退只认行首数字 + 用例）；**P3** `listDeviceTargets` 缺 `ADB` env、`ext` 默认 `.mp4` 与 mkv 默认相反（改 `.mkv`）。复验 `test:args` 131 + 29 · tsc×2 0 · lint 0 errors · build 0 · i18n 0 | P1 关闭；其余 P3 记入 Deferred |
+| 审查后小项 | 2026-12-01 | `scrcpyOutputLogLevel()`：开启 `printFps` 或 `verbosity ≠ info` 时 scrcpy 输出以 info 记录（两处 spawn 路径）；builder 新增 `platform` 选项，Windows 下丢弃手改 settings 的 `aoa`（单测 ×3，`test:args` 134 + 29） | 两项 P3 关闭 |

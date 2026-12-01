@@ -118,6 +118,11 @@ export interface BuildScrcpyArgsOptions {
    * Implies forceCamera=true and skips most display/window flags that conflict.
    */
   cameraOnly?: boolean;
+  /**
+   * Platform scrcpy will run on, for flags it refuses per OS. Defaults to
+   * `process.platform`; tests pass it explicitly.
+   */
+  platform?: NodeJS.Platform;
 }
 
 /** Valid values for scrcpy --hwdec (5.0+); "auto" is scrcpy's default and emits no flag. */
@@ -237,14 +242,18 @@ function normalizeStartApp(app: string | undefined): string | null {
 function pushInputAndAudio(
   args: string[],
   display: ScrcpyDisplaySettings,
-  enableAudio: boolean
+  enableAudio: boolean,
+  platform: NodeJS.Platform
 ): void {
+  // scrcpy on Windows: "--keyboard=aoa and --mouse=aoa may only work in OTG mode".
+  // The UI never offers AOA there; a settings file edited by hand must not break the launch.
+  const aoaAllowed = platform !== "win32";
   const keyboard = normalizeChoice(display.keyboardMode, KEYBOARD_MODES);
-  if (keyboard && keyboard !== "sdk") {
+  if (keyboard && keyboard !== "sdk" && !(keyboard === "aoa" && !aoaAllowed)) {
     args.push(`--keyboard=${keyboard}`);
   }
   const mouse = normalizeChoice(display.mouseMode, MOUSE_MODES);
-  if (mouse && mouse !== "sdk") {
+  if (mouse && mouse !== "sdk" && !(mouse === "aoa" && !aoaAllowed)) {
     args.push(`--mouse=${mouse}`);
   }
   const audioSource = normalizeChoice(display.audioSource, AUDIO_SOURCES);
@@ -368,7 +377,7 @@ export function buildScrcpyArgs(options: BuildScrcpyArgsOptions): string[] {
 
   if (!display.enableVideo) args.push("--no-video");
   if (!enableAudio) args.push("--no-audio");
-  pushInputAndAudio(args, display, enableAudio);
+  pushInputAndAudio(args, display, enableAudio, options.platform ?? process.platform);
 
   const recording = shouldRecord(display, options.forceRecord);
   if (recording) {

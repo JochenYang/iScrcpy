@@ -396,9 +396,29 @@ console.log("scrcpyArgs tests\n");
     display: { ...baseDisplay, keyboardMode: "uhid", mouseMode: "aoa" },
     encoding: baseEncoding,
     server: baseServer,
+    platform: "linux",
   });
   assertIncludes(modes, "--keyboard=uhid", "keyboard uhid emitted");
   assertIncludes(modes, "--mouse=aoa", "mouse aoa emitted");
+
+  // scrcpy on Windows: "--keyboard=aoa and --mouse=aoa may only work in OTG mode"
+  const aoaOnWindows = buildScrcpyArgs({
+    deviceId: "dev1",
+    display: { ...baseDisplay, keyboardMode: "aoa", mouseMode: "aoa" },
+    encoding: baseEncoding,
+    server: baseServer,
+    platform: "win32",
+  });
+  assertNotIncludes(aoaOnWindows, "--keyboard=aoa", "aoa keyboard dropped on Windows");
+  assertNotIncludes(aoaOnWindows, "--mouse=aoa", "aoa mouse dropped on Windows");
+  const uhidOnWindows = buildScrcpyArgs({
+    deviceId: "dev1",
+    display: { ...baseDisplay, keyboardMode: "uhid", mouseMode: "uhid" },
+    encoding: baseEncoding,
+    server: baseServer,
+    platform: "win32",
+  });
+  assertIncludes(uhidOnWindows, "--keyboard=uhid", "uhid keyboard still emitted on Windows");
 
   const upper = buildScrcpyArgs({
     deviceId: "dev1",
