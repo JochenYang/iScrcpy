@@ -190,6 +190,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
   sendCloseConfirmResult: (result: { minimizeToTray: boolean }) => {
     ipcRenderer.send("close-confirm-result", result);
   },
+  setTheme: (theme: "light" | "dark") => ipcRenderer.invoke("set-theme", theme),
   quitApp: () => ipcRenderer.invoke("quit-app"),
 
   // Quit animation

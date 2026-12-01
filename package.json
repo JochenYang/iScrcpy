@@ -14,7 +14,7 @@
     "dist:all": "npm run build && electron-builder -mwl",
     "postinstall": "electron-vite build",
     "lint": "eslint . --report-unused-disable-directives",
-    "test:args": "npx --yes tsx electron/scrcpyArgs.test.ts && npx --yes tsx electron/sessionOverrides.test.ts",
+    "test:args": "npx --yes tsx electron/scrcpyArgs.test.ts && npx --yes tsx electron/sessionOverrides.test.ts && npx --yes tsx electron/windowColour.test.ts",
     "generate-icons": "node scripts/convert-icon.mjs"
   },
   "dependencies": {

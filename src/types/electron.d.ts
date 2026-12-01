@@ -226,6 +226,8 @@ export interface ElectronAPI {
     display?: DisplaySettings;
     encoding?: EncodingSettings;
     server?: ServerSettings;
+    /** Mirrored by theme.tsx so the main process can paint the window in the saved theme. */
+    ui?: { theme: "light" | "dark" };
     logLevel?: string;
     deviceHistory?: DeviceHistory[];
   }>;
@@ -263,6 +265,8 @@ export interface ElectronAPI {
   onShowCloseConfirm: (callback: () => void) => void;
   removeCloseConfirmListener: () => void;
   sendCloseConfirmResult: (result: { minimizeToTray: boolean }) => void;
+  /** Mirrors the renderer's theme into settings so the window colour can follow it at launch. */
+  setTheme: (theme: "light" | "dark") => Promise<void>;
   quitApp: () => Promise<void>;
 
   // Quit animation

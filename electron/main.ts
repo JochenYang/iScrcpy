@@ -449,6 +449,8 @@ interface Settings {
   display: DisplaySettings;
   encoding: EncodingSettings;
   server: ServerSettings;
+  /** Window chrome the main process paints before the renderer can: must track the theme. */
+  ui: { theme: "light" | "dark" };
   logLevel: string;
   deviceHistory: DeviceHistory[];
   pendingInstallerPath: string | null; // Pending installer to delete on next startup
@@ -970,6 +972,7 @@ function stopDeviceTracker(): void {
 // Note: buffer field added to interface but may not exist in saved settings
 // Use type assertion to allow older settings to work
 const settings: Settings = {
+  ui: { theme: "dark" },
   display: {
     maxSize: 1920,
     maxSizeMode: 'preset',
@@ -1059,6 +1062,9 @@ function loadSettings(): void {
       if (saved.logLevel) {
         settings.logLevel = saved.logLevel;
         logger.setLevel(saved.logLevel);
+      }
+      if (saved.ui?.theme === "light" || saved.ui?.theme === "dark") {
+        settings.ui.theme = saved.ui.theme;
       }
       if (saved.deviceHistory && Array.isArray(saved.deviceHistory)) {
         settings.deviceHistory = saved.deviceHistory;
@@ -1243,7 +1249,10 @@ function createWindow(): void {
     minHeight: 500,
     frame: false,
     show: false,
-    backgroundColor: "#181825",
+    // The window colour shows between `show()` and the renderer's first frame, and on
+    // resize: keep it on the saved theme (synced by the renderer via "set-theme") so a
+    // light-theme user never sees a dark flash.
+    backgroundColor: windowBackgroundColor(settings.ui.theme),
     icon: iconPath,
     webPreferences: {
       nodeIntegration: false,
@@ -1254,6 +1263,7 @@ function createWindow(): void {
       preload: path.join(__dirname, "../preload/preload.cjs"),
     },
   });
+  logger.info(`Main window created (theme: ${settings.ui.theme}, background ${mainWindow.getBackgroundColor()})`);
 
   // Production: drop Electron's default menu (its toggleDevTools/reload/zoom roles carry
   // Ctrl+Shift+I, F12, Ctrl+R…), then swallow the DevTools chords as belt-and-braces.
@@ -2298,6 +2308,26 @@ async function updateDeviceConnectionState(deviceId: string, isConnected: boolea
 // Load settings
 ipcMain.handle("load-settings", async (): Promise<Settings> => {
   return settings;
+});
+
+/** Window colour for a theme: what shows between `show()` and the renderer's first frame
+ *  and while resizing. Mirrors --background in src/styles/index.css and the inline style
+ *  in index.html (three places, checked by test:window-colour). */
+function windowBackgroundColor(theme: "light" | "dark"): string {
+  return theme === "light" ? "#ffffff" : "#181825";
+}
+
+// The renderer owns the theme choice (index.html / theme.tsx); it mirrors it here so the
+// next launch can paint the window in the right colour before the renderer exists.
+ipcMain.handle("set-theme", async (_, theme: unknown): Promise<void> => {
+  if (theme !== "light" && theme !== "dark") {
+    throw new Error(`Refusing unknown theme: ${String(theme)}`);
+  }
+  if (settings.ui.theme === theme) return;
+  settings.ui.theme = theme;
+  // Also now: a resize before the renderer repaints would otherwise show the old colour.
+  mainWindow?.setBackgroundColor(windowBackgroundColor(theme));
+  await saveSettingsToFile();
 });
 
 // Device history IPC handlers (kept for backward compatibility, data saved when connecting)

@@ -76,6 +76,7 @@ export const electronAPI: ElectronAPI = {
   saveSettings: (type: string | { display?: object; encoding?: object; server?: object }, settings?: object) =>
     window.electronAPI.saveSettings(type, settings),
   loadSettings: () => window.electronAPI.loadSettings(),
+  setTheme: (theme: "light" | "dark") => window.electronAPI.setTheme(theme),
 
   // Version info
   getAppVersion: () => window.electronAPI.getAppVersion(),

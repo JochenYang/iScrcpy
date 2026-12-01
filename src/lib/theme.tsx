@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { electronAPI } from "@/utils/electron";
 
 type ThemeName = "light" | "dark";
 
@@ -57,6 +58,11 @@ export function ThemeProvider({
     } catch {
       // Storage may be unavailable (private mode); the in-memory choice still applies.
     }
+    // Mirror the choice into settings.json so the next launch can paint the window in
+    // this colour before the renderer exists (no dark flash for light-theme users).
+    electronAPI.setTheme?.(theme)?.catch?.(() => {
+      // The main process refused or is unavailable (tests); the renderer still applies it.
+    });
   }, [theme]);
 
   const setTheme = useCallback((next: ThemeName) => setThemeState(next), []);
