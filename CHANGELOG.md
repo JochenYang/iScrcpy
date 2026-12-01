@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Stopping a session recording no longer drops the mute / camera session overrides (restart now merges before killing)
 - Quitting while a cleanup is already running waits for it instead of exiting before `taskkill` runs
 - Reconnecting a device that already has a mirror process stops the old process first so it cannot orphan the new one
+- File manager listings no longer run `readlink` / `stat` through the device shell (adbkit `stat` instead), so file names with quotes or newlines cannot break the listing
 
 ### Added
 

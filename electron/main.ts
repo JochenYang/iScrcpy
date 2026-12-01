@@ -1821,20 +1821,11 @@ ipcMain.handle(
       // Get device
       const device = client.getDevice(deviceId);
 
-      // Resolve symlink first (e.g., /sdcard -> /storage/self/primary)
-      let targetPath = devicePath;
-      try {
-        const resolveOutput = await device.shell(`readlink -f "${devicePath}"`);
-        const resolvedBuffer = await Adb.util.readAll(resolveOutput);
-        const resolved = resolvedBuffer.toString().trim();
-        if (resolved && resolved !== devicePath) {
-          targetPath = resolved;
-          logger.info(`Resolved path: ${devicePath} -> ${targetPath}`);
-        }
-      } catch (err: unknown) {
-        const errorMessage = err instanceof Error ? err.message : String(err);
-        logger.warn(`Failed to resolve symlink for ${devicePath}: ${errorMessage}`);
-      }
+      // Everything below goes through adbkit's sync protocol (readdir / stat), which
+      // sends the path as data — no device-side shell, so names with quotes, `$` or
+      // newlines need no quoting. A symlinked path such as /sdcard is followed by the
+      // device itself and is kept as the user navigated to it.
+      const targetPath = devicePath;
 
       // Use adbkit's readdir which properly handles all file types including special characters
       const entries = await device.readdir(targetPath);
@@ -1851,11 +1842,9 @@ ipcMain.handle(
           // Get file size for files
           if (entry.isFile()) {
             try {
-              const statOutput = await device.shell(`stat -c %s "${fullPath}"`);
-              const statBuffer = await Adb.util.readAll(statOutput);
-              const sizeStr = statBuffer.toString().trim();
-              if (sizeStr && !isNaN(Number(sizeStr))) {
-                size = prettyBytes(Number(sizeStr));
+              const stats = await device.stat(fullPath);
+              if (Number.isFinite(Number(stats.size))) {
+                size = prettyBytes(Number(stats.size));
                 logger.debug(`File size for ${entry.name}: ${size}`);
               }
             } catch (err: unknown) {
