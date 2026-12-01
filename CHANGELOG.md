@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-01
+
 ### Changed
 
 - UI rebuilt on beUI (shadcn registry) with Tailwind CSS 4 and `motion`; `src/styles/index.css` now holds design tokens only (no component CSS). Light/dark theme switch in the title bar (dark by default), optional interface sounds (off by default), beUI sidebar/tooltips/dialogs/toasts and micro-interactions (refresh, status, mute, download, save morph, copy, inline delete)
