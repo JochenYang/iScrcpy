@@ -131,8 +131,9 @@
 | 真机 T7–T14 / T16（设备状态延迟、退出无残留、二次连接、注入探针、persist 迁移） | 无设备 | 有设备时按 Test plan 逐条 |
 | ~~CSP（`index.html` meta）~~ | **已完成**（2026-12-01）：`electron.vite.config.ts` 的 `contentSecurityPolicy()` 仅在 build 注入 meta，内联主题脚本按 sha256 放行，`style-src 'unsafe-inline'` 保留（motion 写 style 属性）；无需外置脚本 | — |
 | ~~导航护栏 + `open-external` https 白名单~~ | **已完成**（2026-12-01）：`will-navigate` 只放行自身 URL、`setWindowOpenHandler` 全拒、`will-attach-webview` 拒绝、`open-external` 仅 http(s)。打包版 CDP 验证：React 挂载、`html.dark`、0 条 CSP console、外站跳转被拦、`window.open` 返回 null、`file:` 被拒 | — |
-| 设备端 `adb shell` 字符集（换行/通配符） | pre-existing；主机侧无注入，需改用 adbkit `device.stat()` API | 文件管理器安全批次 |
-| 依赖升级：Electron ≥ 39.8.10、`node-forge`（adbkit）、`i18next` | 均不可达或 dev-only；需独立回归 | 独立升级批次 |
+| ~~设备端 `adb shell` 字符集（换行/通配符）~~ | **已完成**（2026-12-01）：文件列表不再 `readlink -f` / `stat -c %s` 走 shell，改 adbkit `device.stat()`；`/sdcard` 由设备端 follow，保留用户导航路径。待真机验证列表与大小 | — |
+| ~~依赖升级：Electron ≥ 39.8.10、`node-forge`~~ | **已完成**（2026-12-01）：Electron 39.2.7 → 39.8.10，`npm audit fix` 把 `node-forge` 升到 1.4.4（两条 Forge 通告关闭），adbkit 3.3.9、i18next 25.10.10 / react-i18next 16.6.6（minor）。打包版 CDP 回归：挂载、深色、0 CSP、中文文案正常 | — |
+| i18next 27（`deepExtend` DoS 通告 GHSA-6jcc-5g8w-32mx，中等） | 需 react-i18next 18（breaking）；应用只加载本地 JSON，输入不可控 | 独立升级批次 |
 | `documents/*.md`（7 语言用户手册）覆盖新 UI（主题切换、音效开关、侧栏折叠位置、逐行删除、argv 复制、下载进度按钮） | 7 语言文案工作 | 单独批次 |
 | scrcpy 特性 F1 / F3–F10（uhid 键鼠、动态摄像头列表、熄屏、mkv、音频源、虚拟显示器、无窗口、shortcut-mod、verbosity） | 本计划只做重写；仅 F2 摄像头朝向随 W17 完成 | 独立特性批次 |
 | FileManager 做成 `drawer` | 用 `table` + modal 已满足 | 用户要求时 |

@@ -30,6 +30,8 @@ i18n
     resources,
     fallbackLng: "zh-CN",
     lng: localStorage.getItem("language") || "zh-CN",
+    // i18next prints a Locize advertisement on every init unless told not to.
+    showSupportNotice: false,
     interpolation: {
       escapeValue: false, // React already escapes values
     },

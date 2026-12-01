@@ -7,6 +7,7 @@ One source of truth for "how do I build, test and extend this"; architecture liv
 ## Environment
 
 - Node.js 20 LTS or newer, npm 10+.
+- npm 12 blocks install scripts unless `package.json` → `allowScripts` approves them; `electron` is approved there so its postinstall can fetch the binary. If `npm run dev` fails with `Electron uninstall`, `node_modules/electron/path.txt` is missing: run `node node_modules/electron/install.js`. On Node 26 that script can exit 0 without extracting anything (`extract-zip` 2.0.1 never resolves); then extract the cached zip by hand: `/c/Windows/System32/tar.exe -xf "%LOCALAPPDATA%\electron\Cache\electron-v<version>-win32-x64.zip" -C node_modules\electron\dist` and write `electron.exe` into `node_modules/electron/path.txt`. Check with `npx electron --version`.
 - Bundled `scrcpy` / `adb` live in `app/win`, `app/mac`, `app/linux` — nothing to install for them.
 - A device is **not** required for the default gate (unit tests + static checks + `scrcpy --help`). Hardware E2E is a separate, explicitly requested step.
 
