@@ -29,6 +29,8 @@ export default function UpdateDialog({ onClose }: UpdateDialogProps) {
   const [checking, setChecking] = useState(true);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [downloadPath, setDownloadPath] = useState<string | null>(null);
+  // Set when the asset came through the gh-proxy.com mirror, so the user knows why.
+  const [viaProxy, setViaProxy] = useState(false);
   const [installReady, setInstallReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The download button owns its progress fill; the IPC listener feeds it here.
@@ -109,6 +111,7 @@ export default function UpdateDialog({ onClose }: UpdateDialogProps) {
           const result = await electronAPI.downloadUpdate(updateInfo.downloadUrl!);
           if (result.success && result.downloadPath) {
             setDownloadPath(result.downloadPath);
+            setViaProxy(Boolean(result.viaProxy));
             resolve();
           } else {
             setError(result.error || t("settings.update.downloadFailed"));
@@ -211,9 +214,16 @@ export default function UpdateDialog({ onClose }: UpdateDialogProps) {
             ) : null}
 
             {downloadPath ? (
-              <div className="mt-4 flex items-center gap-2 text-sm text-success">
-                <CheckCircle size={16} aria-hidden="true" />
-                <span>{t("settings.update.downloadComplete")}</span>
+              <div className="mt-4 flex flex-col gap-1 text-sm text-success">
+                <span className="flex items-center gap-2">
+                  <CheckCircle size={16} aria-hidden="true" />
+                  {t("settings.update.downloadComplete")}
+                </span>
+                {viaProxy ? (
+                  <span className="text-xs text-muted-foreground">
+                    {t("settings.update.viaProxy")}
+                  </span>
+                ) : null}
               </div>
             ) : null}
 

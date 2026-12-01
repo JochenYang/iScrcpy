@@ -213,6 +213,14 @@
     "forward": "Forward Tunnel",
     "cleanup": "Auto Cleanup",
     "cleanupDesc": "Automatically cleanup server on disconnect",
+    "updateSection": "Software updates",
+    "updateMirror": {
+      "label": "Download mirror",
+      "desc": "Automatic tries GitHub directly first and falls back to the gh-proxy.com mirror; choose the mirror if GitHub is unreachable from your network.",
+      "auto": "Automatic (direct, then mirror)",
+      "direct": "Direct connection only",
+      "proxy": "Always via gh-proxy.com"
+    },
     "binaries": "Scrcpy / ADB",
     "browse": "Browse",
     "defaultPath": "{{path}} (default)",
@@ -291,6 +299,7 @@
       "downloadingAction": "Downloading…",
       "downloadFailed": "Failed to download update",
       "downloadComplete": "Download complete",
+      "viaProxy": "Downloaded through the gh-proxy.com mirror",
       "downloaded": "Downloaded",
       "downloadProgress": "Download progress",
       "visitRelease": "Visit Release Page",

@@ -213,6 +213,14 @@
     "forward": "İleri Tünel",
     "cleanup": "Otomatik Temizleme",
     "cleanupDesc": "Bağlantı kesildiğinde sunucuyu otomatik olarak temizle",
+    "updateSection": "Yazılım güncellemeleri",
+    "updateMirror": {
+      "label": "İndirme yansısı",
+      "desc": "Otomatik mod önce doğrudan GitHub'a bağlanır, başarısız olursa gh-proxy.com yansısına geçer; GitHub'a erişilemiyorsa yansıyı seçin.",
+      "auto": "Otomatik (önce doğrudan, sonra yansı)",
+      "direct": "Yalnızca doğrudan bağlantı",
+      "proxy": "Her zaman gh-proxy.com üzerinden"
+    },
     "binaries": "Scrcpy / ADB",
     "browse": "Gözat",
     "defaultPath": "{{path}} (varsayılan)",
@@ -281,6 +289,7 @@
       "downloadingAction": "İndiriliyor…",
       "downloadFailed": "İndirme başarısız",
       "downloadComplete": "İndirme tamamlandı",
+      "viaProxy": "gh-proxy.com yansısı üzerinden indirildi",
       "downloaded": "İndirildi",
       "downloadProgress": "İndirme ilerlemesi",
       "visitRelease": "Sürüm Sayfasını Ziyaret Et",

@@ -69,6 +69,8 @@ export interface ServerSettings {
   cleanup: boolean;
   scrcpyPath?: string;
   adbPath?: string;
+  /** GitHub mirror for update checks/downloads: direct first (auto), never, or always. */
+  updateMirror?: "auto" | "direct" | "proxy";
 }
 
 // Full settings
@@ -264,6 +266,8 @@ export interface ElectronAPI {
   downloadUpdate: (downloadUrl: string) => Promise<{
     success: boolean;
     downloadPath?: string;
+    /** True when the asset was fetched through the gh-proxy.com mirror. */
+    viaProxy?: boolean;
     error?: string;
   }>;
   installUpdate: (installerPath: string) => Promise<{ success: boolean; error?: string }>;

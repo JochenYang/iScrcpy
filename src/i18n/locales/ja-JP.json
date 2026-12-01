@@ -213,6 +213,14 @@
     "forward": "フォワードトンネル",
     "cleanup": "自動クリーンアップ",
     "cleanupDesc": "切断時にサーバーを自動的にクリーンアップ",
+    "updateSection": "ソフトウェアの更新",
+    "updateMirror": {
+      "label": "ダウンロードミラー",
+      "desc": "自動ではまず GitHub に直接接続し、失敗すると gh-proxy.com ミラーに切り替わります。GitHub に接続できないネットワークでは「常にミラー」を選択してください。",
+      "auto": "自動（直接接続→ミラー）",
+      "direct": "直接接続のみ",
+      "proxy": "常に gh-proxy.com 経由"
+    },
     "binaries": "Scrcpy / ADB",
     "browse": "参照",
     "defaultPath": "{{path}}（デフォルト）",
@@ -281,6 +289,7 @@
       "downloadingAction": "ダウンロード中…",
       "downloadFailed": "ダウンロードに失敗しました",
       "downloadComplete": "ダウンロードが完了しました",
+      "viaProxy": "gh-proxy.com ミラー経由でダウンロードしました",
       "downloaded": "ダウンロード済み",
       "downloadProgress": "ダウンロードの進行状況",
       "visitRelease": "リリースページを開く",

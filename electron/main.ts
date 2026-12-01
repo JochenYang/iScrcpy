@@ -355,6 +355,8 @@ interface ServerSettings {
   cleanup: boolean;
   scrcpyPath?: string;
   adbPath?: string;
+  /** GitHub mirror for update checks/downloads: direct first (auto), never, or always. */
+  updateMirror?: "auto" | "direct" | "proxy";
 }
 
 // Device history entry for saved WiFi connections
@@ -928,6 +930,7 @@ const settings: Settings = {
   server: {
     tunnelMode: "reverse",
     cleanup: true,
+    updateMirror: "auto",
     scrcpyPath: app.isPackaged
       ? path.join(
           process.resourcesPath,
@@ -3206,7 +3209,112 @@ app.on("activate", () => {
 const GITHUB_REPO = "JochenYang/iScrcpy";
 const GITHUB_OWNER = "JochenYang";
 const GITHUB_PAGES_URL = `https://${GITHUB_OWNER}.github.io/iScrcpy/version.json`;
+// Second source for the same file: raw.githubusercontent.com is proxied by gh-proxy.com
+// (GitHub Pages is not), so mainland-China users can still reach the manifest.
+const GITHUB_RAW_VERSION_URL = `https://raw.githubusercontent.com/${GITHUB_REPO}/main/version.json`;
 const GITHUB_RELEASE_URL = `https://github.com/${GITHUB_REPO}/releases/latest`;
+const RELEASE_DOWNLOAD_PREFIX = `https://github.com/${GITHUB_REPO}/releases/download/`;
+// GitHub mirror for users who cannot reach GitHub directly. Only whitelisted GitHub hosts
+// are ever prefixed, so this can never turn into an open proxy.
+const GH_PROXY_PREFIX = "https://gh-proxy.com/";
+const GH_PROXY_HOSTS = new Set(["github.com", "raw.githubusercontent.com"]);
+const DIRECT_PROBE_MS = 6000;
+const PROXIED_FETCH_MS = 20000;
+
+type UpdateMirror = "auto" | "direct" | "proxy";
+
+/** Route used by the last successful manifest fetch; the download reuses it in "auto". */
+let updateRoute: "direct" | "proxy" = "direct";
+
+function withGhProxy(url: string): string | null {
+  try {
+    const { hostname } = new URL(url);
+    return GH_PROXY_HOSTS.has(hostname) ? `${GH_PROXY_PREFIX}${url}` : null;
+  } catch {
+    return null;
+  }
+}
+
+function updateMirrorSetting(): UpdateMirror {
+  const mode = settings.server.updateMirror;
+  return mode === "direct" || mode === "proxy" ? mode : "auto";
+}
+
+async function fetchJsonWithTimeout(url: string, timeoutMs: number): Promise<ReleaseInfo> {
+  const response = await net.fetch(url, {
+    headers: { "Accept": "application/json", "Cache-Control": "no-cache" },
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  if (!response.ok) {
+    throw new Error(`${url} returned status ${response.status}`);
+  }
+  return (await response.json()) as ReleaseInfo;
+}
+
+/**
+ * Fetch the release manifest honouring `updateMirror`:
+ * - direct: GitHub Pages only
+ * - proxy:  raw manifest through gh-proxy.com only
+ * - auto:   Pages directly with a short timeout, then raw through the mirror
+ * Records which route worked so the asset download takes the same path.
+ */
+async function fetchReleaseInfo(): Promise<ReleaseInfo> {
+  const mirror = updateMirrorSetting();
+  if (mirror === "proxy") {
+    const info = await fetchJsonWithTimeout(`${GH_PROXY_PREFIX}${GITHUB_RAW_VERSION_URL}`, PROXIED_FETCH_MS);
+    updateRoute = "proxy";
+    logger.info("Update manifest fetched via gh-proxy.com");
+    return info;
+  }
+  try {
+    const info = await fetchJsonWithTimeout(GITHUB_PAGES_URL, DIRECT_PROBE_MS);
+    updateRoute = "direct";
+    logger.info("Update manifest fetched directly from GitHub Pages");
+    return info;
+  } catch (directError) {
+    const directMessage = directError instanceof Error ? directError.message : String(directError);
+    if (mirror === "direct") {
+      throw new Error(`GitHub Pages unreachable: ${directMessage}`);
+    }
+    logger.warn(`GitHub Pages unreachable (${directMessage}); retrying via gh-proxy.com`);
+    const info = await fetchJsonWithTimeout(`${GH_PROXY_PREFIX}${GITHUB_RAW_VERSION_URL}`, PROXIED_FETCH_MS);
+    updateRoute = "proxy";
+    logger.info("Update manifest fetched via gh-proxy.com");
+    return info;
+  }
+}
+
+/** True for our own release assets only; everything else is refused before any request. */
+function isReleaseDownloadUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" && parsed.href.startsWith(RELEASE_DOWNLOAD_PREFIX);
+  } catch {
+    return false;
+  }
+}
+
+/** Decide the download route: explicit setting wins; "auto" reuses the manifest route or probes. */
+async function resolveDownloadRoute(downloadUrl: string): Promise<"direct" | "proxy"> {
+  const mirror = updateMirrorSetting();
+  if (mirror === "direct") return "direct";
+  if (mirror === "proxy") return "proxy";
+  if (updateRoute === "proxy") return "proxy";
+  try {
+    const probe = await net.fetch(downloadUrl, {
+      method: "HEAD",
+      signal: AbortSignal.timeout(DIRECT_PROBE_MS),
+    });
+    if (probe.ok) {
+      updateRoute = "direct";
+      return "direct";
+    }
+  } catch (error) {
+    logger.warn(`Direct release probe failed: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  updateRoute = "proxy";
+  return "proxy";
+}
 
 // Version info type
 interface ReleaseInfo {
@@ -3248,18 +3356,8 @@ ipcMain.handle(
     try {
       logger.info("Checking for updates...");
 
-      const response = await net.fetch(GITHUB_PAGES_URL, {
-        headers: {
-          "Accept": "application/json",
-          "Cache-Control": "no-cache",
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error(`GitHub Pages returned status ${response.status}`);
-      }
-
-      const data = await response.json() as ReleaseInfo;
+      // Direct first, GitHub mirror (gh-proxy.com) as fallback — see fetchReleaseInfo.
+      const data = await fetchReleaseInfo();
 
       const currentVersion = app.getVersion();
       const latestVersion = data.version;
@@ -3320,6 +3418,7 @@ ipcMain.handle(
   async (_, downloadUrl: string): Promise<{
     success: boolean;
     downloadPath?: string;
+    viaProxy?: boolean;
     error?: string;
   }> => {
     if (TEST_MODE) {
@@ -3331,7 +3430,13 @@ ipcMain.handle(
     }
 
     try {
-      logger.info(`Downloading update from ${downloadUrl}`);
+      if (!isReleaseDownloadUrl(downloadUrl)) {
+        throw new Error("Refusing to download: not a release asset of this repository");
+      }
+
+      const route = await resolveDownloadRoute(downloadUrl);
+      const effectiveUrl = route === "proxy" ? `${GH_PROXY_PREFIX}${downloadUrl}` : downloadUrl;
+      logger.info(`Downloading update via ${route}: ${downloadUrl}`);
 
       // Download to desktop for easy access and manual cleanup by user
       const desktopPath = app.getPath("desktop");
@@ -3345,7 +3450,7 @@ ipcMain.handle(
       }
 
       // Use electron-dl for better download handling with progress
-      await download(win, downloadUrl, {
+      await download(win, effectiveUrl, {
         directory: desktopPath,
         filename: fileName,
         onProgress: (progress) => {
@@ -3360,6 +3465,7 @@ ipcMain.handle(
       return {
         success: true,
         downloadPath,
+        viaProxy: route === "proxy",
       };
     } catch (error: any) {
       logger.error("Failed to download update", { error: error.message });

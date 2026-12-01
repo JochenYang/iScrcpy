@@ -213,6 +213,14 @@
     "forward": "Túnel Directo",
     "cleanup": "Limpieza Automática",
     "cleanupDesc": "Limpiar automáticamente el servidor al desconectar",
+    "updateSection": "Actualizaciones de software",
+    "updateMirror": {
+      "label": "Espejo de descarga",
+      "desc": "El modo automático intenta GitHub directamente y usa el espejo gh-proxy.com si falla; elige el espejo si GitHub no es accesible desde tu red.",
+      "auto": "Automático (directo, luego espejo)",
+      "direct": "Solo conexión directa",
+      "proxy": "Siempre vía gh-proxy.com"
+    },
     "binaries": "Scrcpy / ADB",
     "browse": "Examinar",
     "defaultPath": "{{path}} (predeterminado)",
@@ -281,6 +289,7 @@
       "downloadingAction": "Descargando…",
       "downloadFailed": "Error al descargar actualización",
       "downloadComplete": "Descarga completada",
+      "viaProxy": "Descargado a través del espejo gh-proxy.com",
       "downloaded": "Descargado",
       "downloadProgress": "Progreso de descarga",
       "visitRelease": "Visitar página de lanzamiento",

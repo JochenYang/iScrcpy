@@ -21,6 +21,7 @@ interface ServerSettings {
   cleanup: boolean;
   scrcpyPath?: string;
   adbPath?: string;
+  updateMirror?: "auto" | "direct" | "proxy";
 }
 
 interface VersionInfo {
@@ -34,6 +35,7 @@ export default function ServerPage() {
   const [settings, setSettings] = useState<ServerSettings>({
     tunnelMode: "reverse",
     cleanup: true,
+    updateMirror: "auto",
     scrcpyPath: "",
     adbPath: "",
   });
@@ -247,6 +249,35 @@ export default function ServerPage() {
               <span className="font-medium">{versions.adb}</span>
             </div>
           )}
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-6 rounded-2xl border border-border bg-card p-6">
+        <h2 className="flex items-center gap-2 text-base font-medium">
+          <Info size={18} className="text-primary" />
+          {t("server.updateSection")}
+        </h2>
+
+        <div className="flex flex-col gap-2">
+          <label className="text-sm text-muted-foreground">{t("server.updateMirror.label")}</label>
+          <Select
+            value={settings.updateMirror ?? "auto"}
+            onValueChange={(value) =>
+              setSettings({ ...settings, updateMirror: value as "auto" | "direct" | "proxy" })
+            }
+            open={openSelect === "updateMirror"}
+            onOpenChange={(open) => setOpenSelect(open ? "updateMirror" : null)}
+          >
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="auto">{t("server.updateMirror.auto")}</SelectItem>
+              <SelectItem value="direct">{t("server.updateMirror.direct")}</SelectItem>
+              <SelectItem value="proxy">{t("server.updateMirror.proxy")}</SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">{t("server.updateMirror.desc")}</p>
         </div>
       </section>
     </div>

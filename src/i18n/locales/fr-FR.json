@@ -213,6 +213,14 @@
     "forward": "Tunnel Direct",
     "cleanup": "Nettoyage Automatique",
     "cleanupDesc": "Nettoyer automatiquement le serveur lors de la déconnexion",
+    "updateSection": "Mises à jour logicielles",
+    "updateMirror": {
+      "label": "Miroir de téléchargement",
+      "desc": "Le mode automatique contacte d'abord GitHub directement puis bascule sur le miroir gh-proxy.com ; choisissez le miroir si GitHub est inaccessible depuis votre réseau.",
+      "auto": "Automatique (direct, puis miroir)",
+      "direct": "Connexion directe uniquement",
+      "proxy": "Toujours via gh-proxy.com"
+    },
     "binaries": "Scrcpy / ADB",
     "browse": "Parcourir",
     "defaultPath": "{{path}} (par défaut)",
@@ -281,6 +289,7 @@
       "downloadingAction": "Téléchargement…",
       "downloadFailed": "Échec du téléchargement",
       "downloadComplete": "Téléchargement terminé",
+      "viaProxy": "Téléchargé via le miroir gh-proxy.com",
       "downloaded": "Téléchargé",
       "downloadProgress": "Progression du téléchargement",
       "visitRelease": "Visiter la page de publication",

@@ -90,7 +90,8 @@ Types for the bridge live in `src/types/electron.d.ts` (single `Window.electronA
 ## Packaging and update
 
 - `electron-vite build` emits `out/`; `electron-builder` packages with `app/${os}` and `icons/` as extra resources (see `package.json` `build`). Output name `${productName}-${version}-${os}-${arch}.${ext}`.
-- Updates: `version.json` (release notes in 7 locales + per-OS download URLs) is fetched by `check-for-updates`; the installer is opened via `shell.openPath` after cleanup. No signature/hash verification yet (known gap).
+- Updates: `version.json` (release notes in 7 locales + per-OS download URLs) is fetched by `check-for-updates`; the installer is downloaded to the desktop with `electron-dl` and opened via `shell.openPath` after cleanup. No signature/hash verification yet (known gap).
+- GitHub mirror: `server.updateMirror` = `auto` (default) / `direct` / `proxy`. `auto` fetches the manifest from GitHub Pages with a 6 s timeout and, on failure, from `raw.githubusercontent.com` through `https://gh-proxy.com/`; the asset download reuses that route (or probes the release URL with `HEAD` first). Only `github.com` / `raw.githubusercontent.com` hosts are ever prefixed and only `…/JochenYang/iScrcpy/releases/download/…` URLs are downloaded, so the mirror cannot be used as an open proxy. GitHub Pages itself is not proxied (gh-proxy.com does not serve `github.io`).
 - `doc/` holds vendored **scrcpy upstream** documentation (tunnels, build, camera, …); it is reference material, not project documentation.
 
 ## Known constraints

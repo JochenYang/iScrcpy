@@ -213,6 +213,14 @@
     "forward": "正向隧道",
     "cleanup": "自动清理",
     "cleanupDesc": "断开连接时自动清理服务器",
+    "updateSection": "软件更新",
+    "updateMirror": {
+      "label": "下载镜像",
+      "desc": "自动模式先直连 GitHub，失败后改走 gh-proxy.com 镜像；若你的网络无法访问 GitHub，请选择始终经镜像。",
+      "auto": "自动（先直连，再镜像）",
+      "direct": "仅直连",
+      "proxy": "始终经 gh-proxy.com"
+    },
     "binaries": "Scrcpy / ADB",
     "browse": "浏览",
     "defaultPath": "{{path}}（默认）",
@@ -278,6 +286,7 @@
       "downloadingAction": "下载中…",
       "downloadFailed": "下载更新失败",
       "downloadComplete": "下载完成",
+      "viaProxy": "已通过 gh-proxy.com 镜像下载",
       "downloaded": "已下载",
       "downloadProgress": "下载进度",
       "visitRelease": "访问发布页",
