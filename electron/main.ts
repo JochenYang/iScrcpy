@@ -1284,7 +1284,9 @@ function createWindow(): void {
   // Dev server only when unpackaged: a packaged build must never be talked into loading
   // localhost (anything on port 5173 would then run with the full IPC bridge).
   if (!app.isPackaged) {
-    mainWindow.loadURL("http://localhost:5173");
+    // IPv4 loopback on purpose: matches Vite's `server.host` in electron.vite.config.ts.
+    // `localhost` resolves to ::1 first here, and IPv6 loopback is not always reachable.
+    mainWindow.loadURL("http://127.0.0.1:5173");
     mainWindow.webContents.openDevTools();
     // Chromium's DevTools attach moves document.activeElement onto the page's first
     // focusable element (the title-bar sidebar toggle). When the window regains focus
@@ -1306,7 +1308,7 @@ function createWindow(): void {
   // webviews, which nothing in the app uses.
   const ownUrlPrefix = app.isPackaged
     ? `file:///${path.join(__dirname, "../renderer/index.html").replace(/\\/g, "/")}`
-    : "http://localhost:5173/";
+    : "http://127.0.0.1:5173/";
   mainWindow.webContents.on("will-navigate", (event, url) => {
     if (url.startsWith(ownUrlPrefix)) return;
     logger.warn(`Blocked navigation to ${url}`);

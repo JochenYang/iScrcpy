@@ -15,7 +15,7 @@ One source of truth for "how do I build, test and extend this"; architecture liv
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | `electron-vite dev` — renderer on `http://localhost:5173`, DevTools open |
+| `npm run dev` | `electron-vite dev` — renderer on `http://127.0.0.1:5173` (IPv4 loopback on purpose: `localhost` resolves to `::1` first, and when IPv6 loopback is blocked — VPN, firewall, sandbox — a Vite bound to `::1` leaves Electron with `ERR_CONNECTION_REFUSED` and a blank window), DevTools open |
 | `npm run build` | `electron-vite build` → `out/` |
 | `npm run lint` | ESLint flat config; **errors block**, warnings are pre-existing |
 | `npm run test:args` | `electron/scrcpyArgs.test.ts` + `electron/sessionOverrides.test.ts` (import the real modules) + `electron/windowColour.test.ts` (window colour consistent across `main.ts`, `index.html`, `index.css`) |

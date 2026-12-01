@@ -80,9 +80,18 @@ export default defineConfig({
   renderer: {
     root: ".",
     server: {
+      // Bind the IPv4 loopback explicitly. `localhost` resolves to ::1 first on this
+      // stack, and when IPv6 loopback is unreachable (VPN, firewall, sandbox) Electron's
+      // `localhost` load is refused while Vite sits on a dead address → blank window.
+      host: "127.0.0.1",
       port,
+      // Never drift to another port: main.ts loads 5173 and would show someone else's server.
+      strictPort: true,
     },
     build: {
+      // electron-vite leaves the renderer unminified by default (1.9 MB with comments and
+      // full identifiers); the production bundle parses in half the time minified.
+      minify: "esbuild",
       // @ts-expect-error - electron-vite types are incomplete
       rollupOptions: {
         input: resolve(__dirname, "index.html"),
