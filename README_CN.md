@@ -16,7 +16,10 @@
 
 ---
 
-![iScrcpy 界面](images/iScrcpy.png)
+<p align="center">
+  <img src="images/iScrcpy-dark.png" alt="iScrcpy 界面（深色）" width="49%">
+  <img src="images/iScrcpy-light.png" alt="iScrcpy 界面（浅色）" width="49%">
+</p>
 
 ## 功能特性
 
@@ -170,7 +173,8 @@ iScrcpy/
 ├── doc/                    # 随仓库内置的上游 scrcpy 文档（参考）
 ├── scripts/                # 工具脚本（图标转换、i18n key 检查）
 ├── images/                 # 截图资源
-│   └── iScrcpy.png         # 主界面截图
+│   ├── iScrcpy-dark.png    # 主界面截图（深色主题）
+│   └── iScrcpy-light.png   # 主界面截图（浅色主题）
 ├── logs/                   # 应用日志
 ├── index.html              # HTML 入口
 ├── package.json            # 依赖配置

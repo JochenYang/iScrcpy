@@ -16,7 +16,10 @@
 
 ---
 
-![Interface iScrcpy](images/iScrcpy.png)
+<p align="center">
+  <img src="images/iScrcpy-dark.png" alt="Interface iScrcpy (sombre)" width="49%">
+  <img src="images/iScrcpy-light.png" alt="Interface iScrcpy (clair)" width="49%">
+</p>
 
 ## Fonctionnalités
 
@@ -170,7 +173,8 @@ iScrcpy/
 ├── doc/                    # Documentation upstream scrcpy vendorisée (référence)
 ├── scripts/                # Outillage (conversion d'icônes, vérificateur de clés i18n)
 ├── images/                 # Captures d'écran et actifs
-│   └── iScrcpy.png         # Capture d'écran de l'interface principale
+│   ├── iScrcpy-dark.png    # Capture d'écran de l'interface principale (thème sombre)
+│   └── iScrcpy-light.png   # Capture d'écran de l'interface principale (thème clair)
 ├── logs/                   # Journaux de l'application
 ├── index.html              # Entrée HTML
 ├── package.json            # Dépendances

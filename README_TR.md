@@ -16,7 +16,10 @@
 
 ---
 
-![iScrcpy Arayüzü](images/iScrcpy.png)
+<p align="center">
+  <img src="images/iScrcpy-dark.png" alt="iScrcpy Arayüzü (koyu)" width="49%">
+  <img src="images/iScrcpy-light.png" alt="iScrcpy Arayüzü (açık)" width="49%">
+</p>
 
 ## Özellikler
 
@@ -170,7 +173,8 @@ iScrcpy/
 ├── doc/                    # Depoya dahil edilmiş scrcpy üst kaynak dokümantasyonu (referans)
 ├── scripts/                # Araçlar (simge dönüştürme, i18n anahtar denetleyicisi)
 ├── images/                 # Ekran görüntüleri ve varlıklar
-│   └── iScrcpy.png         # Ana arayüz ekran görüntüsü
+│   ├── iScrcpy-dark.png    # Ana arayüz ekran görüntüsü (koyu tema)
+│   └── iScrcpy-light.png   # Ana arayüz ekran görüntüsü (açık tema)
 ├── logs/                   # Uygulama günlükleri
 ├── index.html              # HTML girişi
 ├── package.json            # Bağımlılıklar

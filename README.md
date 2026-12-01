@@ -16,7 +16,10 @@
 
 ---
 
-![iScrcpy Interface](images/iScrcpy.png)
+<p align="center">
+  <img src="images/iScrcpy-dark.png" alt="iScrcpy Interface (dark)" width="49%">
+  <img src="images/iScrcpy-light.png" alt="iScrcpy Interface (light)" width="49%">
+</p>
 
 ## Features
 
@@ -170,7 +173,8 @@ iScrcpy/
 ├── doc/                    # Vendored upstream scrcpy documentation (reference)
 ├── scripts/                # Tooling (icon conversion, i18n key checker)
 ├── images/                 # Screenshots and assets
-│   └── iScrcpy.png         # Main interface screenshot
+│   ├── iScrcpy-dark.png    # Main interface screenshot (dark theme)
+│   └── iScrcpy-light.png   # Main interface screenshot (light theme)
 ├── logs/                   # Application logs
 ├── index.html              # HTML entry
 ├── package.json            # Dependencies

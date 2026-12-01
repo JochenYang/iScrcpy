@@ -16,7 +16,10 @@
 
 ---
 
-![iScrcpy 인터페이스](images/iScrcpy.png)
+<p align="center">
+  <img src="images/iScrcpy-dark.png" alt="iScrcpy 인터페이스 (다크)" width="49%">
+  <img src="images/iScrcpy-light.png" alt="iScrcpy 인터페이스 (라이트)" width="49%">
+</p>
 
 ## 기능
 
@@ -170,7 +173,8 @@ iScrcpy/
 ├── doc/                    # 저장소에 포함된 업스트림 scrcpy 문서 (참고)
 ├── scripts/                # 도구 (아이콘 변환, i18n 키 검사기)
 ├── images/                 # 스크린샷 및 자산
-│   └── iScrcpy.png         # 메인 인터페이스 스크린샷
+│   ├── iScrcpy-dark.png    # 메인 인터페이스 스크린샷 (다크 테마)
+│   └── iScrcpy-light.png   # 메인 인터페이스 스크린샷 (라이트 테마)
 ├── logs/                   # 애플리케이션 로그
 ├── index.html              # HTML 진입
 ├── package.json            # 종속성 설정

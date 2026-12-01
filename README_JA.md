@@ -16,7 +16,10 @@
 
 ---
 
-![iScrcpy インターフェース](images/iScrcpy.png)
+<p align="center">
+  <img src="images/iScrcpy-dark.png" alt="iScrcpy インターフェース（ダーク）" width="49%">
+  <img src="images/iScrcpy-light.png" alt="iScrcpy インターフェース（ライト）" width="49%">
+</p>
 
 ## 機能
 
@@ -170,7 +173,8 @@ iScrcpy/
 ├── doc/                    # 同梱の上流 scrcpy ドキュメント（参考）
 ├── scripts/                # ツール（アイコン変換、i18n キーチェッカー）
 ├── images/                 # スクリーンショットとアセット
-│   └── iScrcpy.png         # メインインターフェーススクリーンショット
+│   ├── iScrcpy-dark.png    # メインインターフェース（ダークテーマ）
+│   └── iScrcpy-light.png   # メインインターフェース（ライトテーマ）
 ├── logs/                   # アプリログ
 ├── index.html              # HTML エントリ
 ├── package.json            # 依存関係設定
