@@ -41,7 +41,6 @@ import {
 import { Switch } from "@/components/motion/switch";
 import { useSoundSettings } from "@/lib/sound";
 
-type DisplayPane = "video" | "inputWindow" | "record" | "displayCamera";
 
 interface DisplaySettings {
   maxSize: number;
@@ -160,10 +159,10 @@ export default function DisplayPage() {
   // Only one Select panel may be open at a time: panels sit absolutely inside
   // their field, so two open panels would paint over each other.
   const [selectGroup] = useState(createSelectGroup);
-  // Sections are grouped into panes so each scroll stays short; panes stay mounted.
-  const [pane, setPane] = useState<DisplayPane>("video");
   // Device used by the "read from device" buttons (camera / display id lists).
   const [listDeviceId, setListDeviceId] = useState("");
+  // Validation feedback (shake / red ring) only after the field was left, not per keystroke.
+  const [touched, setTouched] = useState<{ newDisplaySize?: boolean; startApp?: boolean }>({});
   const [cameraItems, setCameraItems] = useState<string[] | null>(null);
   const [displayItems, setDisplayItems] = useState<string[] | null>(null);
   const [listingTarget, setListingTarget] = useState<"camera" | "display" | null>(null);
@@ -467,7 +466,9 @@ export default function DisplayPage() {
         </div>
       </div>
 
-      <Tabs value={pane} onValueChange={setPane} variant="segment" sound={soundEnabled}>
+      {/* Uncontrolled on purpose: the active pane lives in the Tabs context, so switching
+          re-renders only the segment control and the shown panel, not the whole page. */}
+      <Tabs defaultValue="video" variant="segment" sound={soundEnabled}>
         <TabsList>
           <TabsTrigger value="video">{t("display.tabs.video")}</TabsTrigger>
           <TabsTrigger value="inputWindow">{t("display.tabs.inputWindow")}</TabsTrigger>
@@ -1108,13 +1109,17 @@ export default function DisplayPage() {
             aria-label={t("display.newDisplay.size")}
             value={settings.newDisplaySize ?? ""}
             disabled={!settings.newDisplay}
+            // Shake only once the field was left: shaking on every keystroke that passes
+            // through an invalid value makes the caret jitter while typing.
             error={
+              touched.newDisplaySize &&
               Boolean(settings.newDisplay) &&
               Boolean((settings.newDisplaySize ?? "").trim()) &&
               !/^\d{1,5}[xX]\d{1,5}(\/\d{1,4})?$/.test(
                 (settings.newDisplaySize ?? "").trim()
               )
             }
+            onBlur={() => setTouched((prev) => ({ ...prev, newDisplaySize: true }))}
             onChange={(value) => setSettings({ ...settings, newDisplaySize: value })}
           />
           <p className="text-xs text-muted-foreground">{t("display.newDisplay.sizeDesc")}</p>
@@ -1130,9 +1135,11 @@ export default function DisplayPage() {
             aria-label={t("display.newDisplay.startApp")}
             value={settings.startApp ?? ""}
             error={
+              touched.startApp &&
               Boolean((settings.startApp ?? "").trim()) &&
               !/^\??[A-Za-z0-9_.]+$/.test((settings.startApp ?? "").trim())
             }
+            onBlur={() => setTouched((prev) => ({ ...prev, startApp: true }))}
             onChange={(value) => setSettings({ ...settings, startApp: value })}
           />
           <p className="text-xs text-muted-foreground">{t("display.newDisplay.startAppDesc")}</p>

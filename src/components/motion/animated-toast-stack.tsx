@@ -110,7 +110,8 @@ const SWIPE_SPEED = 520;
 
 const POSITION_CLASS: Record<ToastPosition, string> = {
   "top-left": "left-4 top-4 justify-start",
-  "top-center": "left-1/2 top-4 -translate-x-1/2 justify-center",
+  // Project patch: the app has a 40 px title bar; top-4 put toasts over its drag area.
+  "top-center": "left-1/2 top-12 -translate-x-1/2 justify-center",
   "top-right": "right-4 top-4 justify-end",
   "bottom-left": "bottom-6 left-4 justify-start",
   "bottom-center": "bottom-6 left-1/2 -translate-x-1/2 justify-center",

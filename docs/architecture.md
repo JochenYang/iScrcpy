@@ -81,7 +81,7 @@ Types for the bridge live in `src/types/electron.d.ts` (single `Window.electronA
 | `src/hooks/useDeviceEvents.ts` | App-level IPC bindings + shared `loadDevices` |
 | `src/store/deviceStore.ts` | zustand: `knownDevices`, `devices`, session arrays (`mirroring/recording/camera/connecting`), persisted history with migration |
 | `src/pages/*` | one file per tab (devices, display, encoding, server, logs, about) |
-| `src/components/*` | `TitleBar`, `Sidebar`, `DeviceCard`, `FileManager`, dialogs, `ToastHost` |
+| `src/components/*` | `TitleBar`, `Sidebar`, `DeviceCard`, `FileManager` (virtualized list via `@tanstack/react-virtual`, 40 px rows, list stays mounted across navigations), dialogs, `ToastHost` |
 | `src/components/motion/**`, `src/lib/**` | **beUI registry sources** — treat as vendored third-party code with a short list of project patches (see `docs/development.md`) |
 | `src/lib/theme.tsx` | class-based theme provider (replaces next-themes); `:root` light / `.dark` dark, default dark |
 | `src/lib/ui-sounds.ts(.tsx)`, `src/lib/sound.tsx` | sound setting store + `SoundProvider` gate (sounds default **off**) |

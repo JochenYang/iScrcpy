@@ -81,8 +81,11 @@ npx shadcn@latest add @beui/<slug> --yes --overwrite
 | `src/components/motion/theme-toggle.tsx` | `forwardRef`; `toggle(origin)` writes `--beui-vt-origin` from click coordinates; `reduce = false`; `useTheme` from `@/lib/theme` | Tooltip wrapping, circle from the button, no next-themes |
 | `src/components/motion/mute-toggle.tsx` | `forwardRef`; `h-8 w-8` default | Tooltip wrapping, match neighbouring icon buttons |
 | `src/components/motion/status-icon.tsx` | `text-success / text-warning / text-destructive` | match badge colours |
+| `src/components/motion/button/base.tsx` | `focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50` | one keyboard focus ring for every button (the stock base relied on the UA outline)
+| `src/components/motion/animated-toast-stack.tsx` | `top-center` is `top-12` | the app has a 40 px title bar; toasts must not cover its drag area
 | `src/components/motion/download-button.tsx` | dropping arrow and drifting stripes use `animate-download-drop` / `animate-download-drift` (CSS keyframes defined in `index.css`); `STRIPE` / `DROP` / `DRIFT` constants and the `EASE_IN` import removed | motion loops freeze inside the update dialog |
 | `src/components/motion/text-morph.tsx` | `measureGlyphs()` returns null while the root is not laid out (`offsetWidth === 0`); a `ResizeObserver` on the root re-measures when it is | keep-alive tabs hide pages with `display: none`, which reads every box as 0 — a morph (or the idle pre-mount) while hidden otherwise springs the box to width 0 and the save button collapses into a circle |
+| `src/components/motion/tabs.tsx` (`TabsContent`, `TabsTrigger`) | one `motion.div` for both states: `hidden={!active}` + `animate` opacity/y, `initial={false}`, no `key`; trigger gets `focus-visible:ring-2 focus-visible:ring-ring/50` | the stock component swaps a hidden `<div>` for a keyed `motion.div`, remounting the whole panel on every activation (~150 ms of jsxDEV per switch on the Display settings panes); pages using it should keep the Tabs **uncontrolled** so the page itself does not re-render on switch |
 
 Conventions that are not patches but rules:
 

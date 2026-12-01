@@ -280,14 +280,17 @@ export default function EncodingPage() {
 
         {/* Video Encoder Selection - opening the list loads encoders from the device */}
         <div className="flex flex-col gap-2">
-          <label className="text-sm text-muted-foreground">{t("encoding.videoEncoder")}</label>
-
-          {loadingEncoders && (
-            <span className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Loader size={16} label={t("encoding.loading")} />
-              {t("encoding.loading")}
-            </span>
-          )}
+          {/* Fixed-height label row: the inline loader must not insert a row and push the
+              field (and the opening panel) down. */}
+          <div className="flex h-5 items-center justify-between gap-2">
+            <label className="text-sm text-muted-foreground">{t("encoding.videoEncoder")}</label>
+            {loadingEncoders && (
+              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Loader size={14} label={t("encoding.loading")} />
+                {t("encoding.loading")}
+              </span>
+            )}
+          </div>
 
           <Select
             value={getEncoderDisplayValue()}

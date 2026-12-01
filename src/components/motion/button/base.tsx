@@ -136,6 +136,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         className={cn(
           "inline-flex items-center justify-center font-medium select-none",
           "transition-colors",
+          // Project patch: one focus ring for every button (RefreshButton / MuteToggle /
+          // Sidebar use ring-2 ring-ring/50; the UA outline was the only default here).
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
           "disabled:pointer-events-none disabled:opacity-50",
           ripple && "relative overflow-hidden",
           VARIANT_CLASS[variant],

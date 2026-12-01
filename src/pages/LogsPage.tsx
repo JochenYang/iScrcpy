@@ -14,6 +14,7 @@ import {
   Check,
 } from "lucide-react";
 import { Button } from "@/components/motion/button/base";
+import { MorphingModal } from "@/components/motion/morphing-modal";
 import { cn } from "@/lib/utils";
 
 type LogLevelType = "error" | "warn" | "info" | "debug";
@@ -30,6 +31,7 @@ export default function LogsPage() {
   const [logLevel, setLogLevel] = useState<LogLevelType>("info");
   const [saving, setSaving] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
   const [logStats, setLogStats] = useState<{ count: number; size: string }>({ count: 0, size: "0 KB" });
   const radioRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -62,9 +64,12 @@ export default function LogsPage() {
     setSaving(false);
   };
 
-  const handleClearLogs = async () => {
-    if (!confirm(t("settings.clearLogsConfirm"))) return;
+  // beUI confirm instead of window.confirm: the native box is a white system dialog in a
+  // dark app and blocks the renderer.
+  const handleClearLogs = () => setConfirmClear(true);
 
+  const doClearLogs = async () => {
+    setConfirmClear(false);
     setClearing(true);
     const result = await electronAPI.clearLogs();
     if (result.success) {
@@ -135,7 +140,9 @@ export default function LogsPage() {
                 role="radio"
                 aria-checked={selected}
                 tabIndex={selected ? 0 : -1}
-                disabled={saving}
+                // No `disabled` while saving: disabling the focused radio drops keyboard
+                // focus to <body>; the handler below already guards re-entry.
+                aria-busy={saving}
                 onClick={() => {
                   if (!saving) handleLogLevelChange(level.value);
                 }}
@@ -206,6 +213,32 @@ export default function LogsPage() {
           </Button>
         </div>
       </section>
+
+      <MorphingModal
+        viewId={confirmClear ? "clear-logs" : null}
+        onClose={() => setConfirmClear(false)}
+        placement="center"
+        ariaLabel={t("settings.clearLogs")}
+        labels={{ close: t("common.close") }}
+        className="max-w-sm"
+      >
+        <div className="flex flex-col">
+          <h2 className="mb-3 text-base font-medium text-foreground">{t("settings.clearLogs")}</h2>
+          <p className="text-sm leading-relaxed text-muted-foreground">{t("settings.clearLogsConfirm")}</p>
+          <div className="mt-5 flex gap-2">
+            <Button variant="secondary" className="h-10 flex-1" onClick={() => setConfirmClear(false)}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant="primary"
+              className="h-10 flex-1 bg-danger-solid text-white hover:bg-danger-solid/90"
+              onClick={doClearLogs}
+            >
+              {t("settings.clearLogs")}
+            </Button>
+          </div>
+        </div>
+      </MorphingModal>
     </div>
   );
 }

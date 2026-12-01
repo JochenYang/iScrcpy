@@ -1,6 +1,7 @@
-import { Fragment, useEffect, useId, useRef, useState } from "react";
+import { Fragment, memo, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { motion, useReducedMotion } from "motion/react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   ArrowLeft,
   ChevronRight,
@@ -55,11 +56,74 @@ function formatModified(modified: number, locale: string): string {
   return new Date(modified).toLocaleDateString(locale);
 }
 
+/** One virtual-list row. Memoized: with thousands of files only the visible window
+ *  renders, and a selection change must not re-render rows that did not change. */
+const ROW_HEIGHT = 40;
+const FileRow = memo(function FileRow({
+  file,
+  selected,
+  locale,
+  disabled,
+  sound,
+  onSelect,
+  onOpen,
+  onDelete,
+  labels,
+}: {
+  file: FileEntry;
+  selected: boolean;
+  locale: string;
+  disabled: boolean;
+  sound: boolean;
+  onSelect: (file: FileEntry) => void;
+  onOpen: (file: FileEntry) => void;
+  onDelete: (file: FileEntry) => void;
+  labels: { delete: string; confirm: string; cancel: string; deleting: string; deleted: string };
+}) {
+  return (
+    <div
+      role="listitem"
+      className={cn(
+        "flex items-center gap-2 px-6 text-sm hover:bg-muted",
+        selected && "bg-primary/10"
+      )}
+    >
+      <button
+        type="button"
+        onClick={() => onSelect(file)}
+        onDoubleClick={() => onOpen(file)}
+        aria-current={selected ? "true" : undefined}
+        className="flex min-w-0 flex-1 items-center gap-3 py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      >
+        {file.type === "directory" ? (
+          <Folder size={16} className="shrink-0 text-warning" />
+        ) : (
+          <File size={16} className="shrink-0 text-muted-foreground" />
+        )}
+        <span className="flex-1 truncate">{file.name}</span>
+        <span className="w-24 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
+          {file.type === "file" ? file.size || "-" : "-"}
+        </span>
+        <Tooltip content={new Date(file.modified).toLocaleString(locale)} side="top">
+          <span className="w-24 shrink-0 truncate text-right text-xs text-muted-foreground tabular-nums">
+            {formatModified(file.modified, locale)}
+          </span>
+        </Tooltip>
+      </button>
+      <DeleteButton onDelete={() => onDelete(file)} disabled={disabled} sound={sound} labels={labels} />
+    </div>
+  );
+});
+
 export default function FileManager({ deviceId, deviceName, onClose }: FileManagerProps) {
   const { t, i18n } = useTranslation();
   const [currentPath, setCurrentPath] = useState("/sdcard");
   const [files, setFiles] = useState<FileEntry[]>([]);
   const [loading, setLoading] = useState(false);
+  // First load shows a centred spinner; later navigations keep the current list on
+  // screen (no unmount/remount flash, scroll position preserved) with a toolbar loader.
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [breadcrumbs, setBreadcrumbs] = useState<string[]>([]);
   const [selectedFile, setSelectedFile] = useState<FileEntry | null>(null);
@@ -90,6 +154,30 @@ export default function FileManager({ deviceId, deviceName, onClose }: FileManag
     setBreadcrumbs(crumbs);
   }, [currentPath]);
 
+  // Only the visible window of a large directory is rendered (DCIM/Camera can hold
+  // thousands of entries, each row carrying a tooltip and a delete control).
+  const virtualizer = useVirtualizer({
+    count: files.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => ROW_HEIGHT,
+    overscan: 10,
+  });
+  // A new directory starts at the top; the list element itself stays mounted.
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0 });
+  }, [currentPath]);
+
+  const deleteLabels = useMemo(
+    () => ({
+      delete: t("devices.fileManager.deleteFile"),
+      confirm: t("devices.fileManager.confirmDelete"),
+      cancel: t("common.cancel"),
+      deleting: t("devices.fileManager.deleting"),
+      deleted: t("devices.fileManager.deleteSuccess"),
+    }),
+    [t]
+  );
+
   const loadFiles = async (path: string) => {
     setLoading(true);
     setError(null);
@@ -102,6 +190,7 @@ export default function FileManager({ deviceId, deviceName, onClose }: FileManag
           return a.type === "directory" ? -1 : 1;
         });
         setFiles(sorted);
+        setHasLoaded(true);
       } else {
         setError(result.error || t("devices.fileManager.listFailed"));
       }
@@ -347,6 +436,11 @@ export default function FileManager({ deviceId, deviceName, onClose }: FileManag
                 </button>
               </Fragment>
             ))}
+            {loading && hasLoaded ? (
+              <span className="ml-auto flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+                <Loader size={14} label={t("devices.fileManager.loading")} />
+              </span>
+            ) : null}
           </div>
 
           {/* Error message */}
@@ -368,9 +462,14 @@ export default function FileManager({ deviceId, deviceName, onClose }: FileManag
             </div>
           )}
 
-          {/* File list */}
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            {loading ? (
+          {/* File list: the scroll container and the list stay mounted while a navigation
+              loads; only the very first load shows a centred spinner. */}
+          <div
+            ref={scrollRef}
+            className="min-h-0 flex-1 overflow-y-auto"
+            aria-busy={loading || undefined}
+          >
+            {!hasLoaded && loading ? (
               <div className="flex flex-col items-center gap-3 py-16 text-sm text-muted-foreground">
                 <Loader size={24} label={t("devices.fileManager.loading")} />
                 <span>{t("devices.fileManager.loading")}</span>
@@ -381,58 +480,27 @@ export default function FileManager({ deviceId, deviceName, onClose }: FileManag
                 <span className="text-sm">{t("devices.fileManager.empty")}</span>
               </div>
             ) : (
-              <div role="list" className="py-1">
-                {files.map((file) => {
-                  const selected = selectedFile?.path === file.path;
+              <div role="list" className="relative py-1" style={{ height: virtualizer.getTotalSize() }}>
+                {virtualizer.getVirtualItems().map((virtualRow) => {
+                  const file = files[virtualRow.index];
                   return (
                     <div
                       key={file.path}
-                      role="listitem"
-                      className={cn(
-                        "flex items-center gap-2 px-6 py-1.5 text-sm hover:bg-muted",
-                        selected && "bg-primary/10"
-                      )}
+                      className="absolute left-0 top-0 w-full"
+                      style={{ height: ROW_HEIGHT, transform: `translateY(${virtualRow.start}px)` }}
                     >
-                      <button
-                        type="button"
-                        onClick={() => setSelectedFile(file)}
-                        onDoubleClick={() => {
-                          if (file.type === "directory") {
-                            handleNavigate(file.path);
-                          }
-                        }}
-                        aria-current={selected ? "true" : undefined}
-                        className="flex min-w-0 flex-1 items-center gap-3 rounded-lg py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                      >
-                        {file.type === "directory" ? (
-                          <Folder size={16} className="shrink-0 text-warning" />
-                        ) : (
-                          <File size={16} className="shrink-0 text-muted-foreground" />
-                        )}
-                        <span className="flex-1 truncate">{file.name}</span>
-                        <span className="w-24 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
-                          {file.type === "file" ? file.size || "-" : "-"}
-                        </span>
-                        <Tooltip
-                          content={new Date(file.modified).toLocaleString(i18n.language)}
-                          side="top"
-                        >
-                          <span className="w-24 shrink-0 truncate text-right text-xs text-muted-foreground tabular-nums">
-                            {formatModified(file.modified, i18n.language)}
-                          </span>
-                        </Tooltip>
-                      </button>
-                      <DeleteButton
-                        onDelete={() => handleDelete(file)}
+                      <FileRow
+                        file={file}
+                        selected={selectedFile?.path === file.path}
+                        locale={i18n.language}
                         disabled={loading}
                         sound={soundEnabled}
-                        labels={{
-                          delete: t("devices.fileManager.deleteFile"),
-                          confirm: t("devices.fileManager.confirmDelete"),
-                          cancel: t("common.cancel"),
-                          deleting: t("devices.fileManager.deleting"),
-                          deleted: t("devices.fileManager.deleteSuccess"),
+                        onSelect={setSelectedFile}
+                        onOpen={(entry) => {
+                          if (entry.type === "directory") handleNavigate(entry.path);
                         }}
+                        onDelete={handleDelete}
+                        labels={deleteLabels}
                       />
                     </div>
                   );

@@ -29,7 +29,8 @@ const STATUS_BY_TYPE: Record<ToastType, ToastStatus> = {
  * @param options - Optional toast configuration
  */
 export function showToast(message: string, options: ToastOptions = {}): void {
-  const { type = "default", duration = 2000 } = options;
+  // Errors carry scrcpy/adb output that needs reading; give them more time than feedback.
+  const { type = "default", duration = type === "error" ? 6000 : 2000 } = options;
 
   emitToast({
     title: message,

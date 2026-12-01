@@ -638,7 +638,8 @@ export function TabsTrigger({
         }}
         className={cn(
           "relative z-10 inline-flex items-center justify-center whitespace-nowrap bg-transparent px-3.5 py-1.5 text-sm font-medium outline-none",
-          "text-muted-foreground hover:text-foreground rounded-full",
+          // Project patch: the stock trigger has no focus-visible style at all.
+          "text-muted-foreground hover:text-foreground rounded-full focus-visible:ring-2 focus-visible:ring-ring/50",
           className,
         )}
       >
@@ -679,25 +680,19 @@ export function TabsContent({
     role: "tabpanel",
     "aria-labelledby": tabId(value),
   } as const;
-  // Inactive panels stay mounted but hidden, so their content (e.g. source
-  // code) is present in the server-rendered HTML for crawlers and assistive
-  // tech, instead of being dropped from the DOM.
-  if (!active) {
-    return (
-      <div {...a11y} hidden className={className}>
-        {children}
-      </div>
-    );
-  }
+  // Project patch: one element type for both states. The stock component swaps a hidden
+  // <div> for a keyed <motion.div>, which remounts the whole panel on every activation
+  // (~150 ms of jsxDEV per switch on the Display settings panes). Here the panel stays
+  // mounted, `hidden` only toggles display, and the entrance animates opacity/y.
   return (
     <motion.div
       {...a11y}
+      hidden={!active}
       // Reachable with Tab so a panel without controls can still be read.
       tabIndex={0}
-      key={value}
-      initial={{ opacity: 0, y: reduce ? 0 : 4 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.18, ease: EASE_OUT }}
+      initial={false}
+      animate={active ? { opacity: 1, y: 0 } : { opacity: 0, y: reduce ? 0 : 4 }}
+      transition={active ? { duration: 0.18, ease: EASE_OUT } : { duration: 0 }}
       className={cn("mt-4 outline-none focus-visible:ring-2 focus-visible:ring-ring/40 rounded-md", className)}
     >
       {children}
