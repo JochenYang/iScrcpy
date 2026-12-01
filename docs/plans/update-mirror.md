@@ -50,7 +50,7 @@
 ## Deferred
 | 项 | 何时回来 |
 |---|---|
-| `version.json` 增加 `sha256`，下载后校验（代理见证字节流，目前无法发现篡改） | 下个安全批次 |
+| ~~`version.json` 增加 `sha256`，下载后校验~~ | **已完成**（2026-12-01）：`ReleaseInfo.sha256?` 按 `downloadUrl` 的键；`download-update` 下载后流式计算 sha256，不匹配删除文件并返回失败；无字段的旧清单（≤1.3.0）记 warn 放行。发布步骤见 development.md「Release」 | — |
 | 镜像站故障时的第二镜像 | gh-proxy 不稳定时 |
 
 ## Rollback
@@ -60,3 +60,4 @@
 | 阶段 | 日期 | 证据 | 结论 |
 |------|------|------|------|
 | 1+2 主进程 + UI | 2026-12-01 | `curl` 探针：raw 经镜像 200 / 2.4 s；Release HEAD 经镜像 200（106 MB）；Pages 经镜像 404（不支持 github.io，故 raw 作镜像源）。`tsc src` 0 · `tsc electron` 0 · `lint` 0 errors · `build` 0 · `check-i18n-keys` 7 keys × 7 locales 0。五问：主张—路由逻辑与 URL 白名单各有代码位置；最小性—无新依赖，一个设置字段；新风险—第三方镜像见证字节流且无哈希校验（Deferred）、`TEST_MODE` 不走镜像；反例—非 `releases/download/` 前缀的 URL 被拒绝、非白名单主机不会被加前缀；可检查性—类型 + i18n 脚本 + curl 探针。check-level: lint | Gate 通过；真机断网代理场景待用户验证 |
+| sha256 校验 | 2026-12-01 | `check-for-updates` 缓存清单 → `download-update` 用 `expectedSha256For()` 找到对应安装包的 64 位十六进制摘要 → `sha256File()` 流式比对；不匹配 `unlinkSync` + `success:false`；缺字段 warn 放行。`tsc electron` 0 · `build` 0。未实跑下载校验（需真实发布含 sha256 的清单） | 代码完成；首个带 sha256 的发布由维护者按 Release 步骤生成 |

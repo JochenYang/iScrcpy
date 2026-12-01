@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - All child processes are started through `execFile`/`spawn` argument arrays; settings-derived scrcpy/adb paths are no longer interpolated into shell strings
 - Production builds remove Electron's default menu, set `devTools: false` and block DevTools chords
 - Production builds ship a Content-Security-Policy (`default-src 'none'`; scripts only from the bundle plus the hashed pre-paint theme script); the window refuses navigation away from the app, new windows and webviews, and `open-external` accepts http(s) URLs only
+- Update downloads are checked against the `sha256` in `version.json` when the manifest carries one (deleted on mismatch; older manifests are accepted with a logged warning)
 - Dependencies: Electron 39.8.10, `node-forge` 1.4.4 (closes two Forge advisories), `@devicefarmer/adbkit` 3.3.9, `i18next` 25.10 / `react-i18next` 16.6
 - Update checks and installer downloads fall back to the gh-proxy.com GitHub mirror when GitHub is unreachable (Server settings → Download mirror: automatic / direct / always via mirror)
 

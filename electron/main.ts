@@ -1,7 +1,8 @@
 import { app, BrowserWindow, ipcMain, shell, dialog, net, Tray, Menu, globalShortcut, nativeImage, type NativeImage } from "electron";
 import path from "path";
+import { createHash } from "crypto";
 import { spawn, execFile, execFileSync, ChildProcess } from "child_process";
-import { existsSync, lstatSync, readFileSync, writeFileSync, statSync, mkdirSync, unlinkSync, renameSync, readdirSync, createWriteStream } from "fs";
+import { existsSync, lstatSync, readFileSync, writeFileSync, statSync, mkdirSync, unlinkSync, renameSync, readdirSync, createWriteStream, createReadStream } from "fs";
 import { logger } from "./logger";
 import { Adb } from "@devicefarmer/adbkit";
 import prettyBytes from "pretty-bytes";
@@ -3471,6 +3472,32 @@ async function resolveDownloadRoute(downloadUrl: string): Promise<"direct" | "pr
   return "proxy";
 }
 
+/** The manifest from the last `check-for-updates`; `download-update` verifies against it. */
+let lastReleaseInfo: ReleaseInfo | null = null;
+
+async function sha256File(filePath: string): Promise<string> {
+  const hash = createHash("sha256");
+  await new Promise<void>((resolve, reject) => {
+    createReadStream(filePath)
+      .on("data", (chunk) => hash.update(chunk))
+      .on("end", () => resolve())
+      .on("error", reject);
+  });
+  return hash.digest("hex");
+}
+
+/** The manifest's sha256 for this asset, or undefined when it carries none (or nothing usable). */
+function expectedSha256For(info: ReleaseInfo, downloadUrl: string): string | undefined {
+  const key = (["windows", "mac", "linux"] as const).find((k) => info.downloadUrl[k] === downloadUrl);
+  const value = key ? info.sha256?.[key] : undefined;
+  if (!value) return undefined;
+  if (!/^[0-9a-f]{64}$/i.test(value)) {
+    logger.warn(`version.json: sha256 for ${key} is not a 64-hex digest; skipping the check`);
+    return undefined;
+  }
+  return value.toLowerCase();
+}
+
 // Version info type
 interface ReleaseInfo {
   version: string;
@@ -3479,6 +3506,8 @@ interface ReleaseInfo {
     mac: string;
     linux: string;
   };
+  /** Optional sha256 of each installer, keyed like `downloadUrl`. Absent in manifests up to 1.3.0. */
+  sha256?: Partial<Record<"windows" | "mac" | "linux", string>>;
   releaseNotes: string;
   publishedAt: string;
 }
@@ -3513,6 +3542,7 @@ ipcMain.handle(
 
       // Direct first, GitHub mirror (gh-proxy.com) as fallback — see fetchReleaseInfo.
       const data = await fetchReleaseInfo();
+      lastReleaseInfo = data;
 
       const currentVersion = app.getVersion();
       const latestVersion = data.version;
@@ -3616,6 +3646,26 @@ ipcMain.handle(
       });
 
       logger.info(`Update downloaded to ${downloadPath}`);
+
+      // Integrity: manifests from the next release on carry a sha256 per installer.
+      // A mismatch deletes the file and fails the download; a manifest without a hash
+      // (1.3.0 and earlier) only logs, so updating from those releases keeps working.
+      const expectedSha256 = lastReleaseInfo ? expectedSha256For(lastReleaseInfo, downloadUrl) : undefined;
+      if (expectedSha256) {
+        const actualSha256 = await sha256File(downloadPath);
+        if (actualSha256 !== expectedSha256) {
+          try {
+            unlinkSync(downloadPath);
+          } catch (unlinkError: unknown) {
+            logger.warn(`Could not remove the unverified update file: ${unlinkError}`);
+          }
+          logger.error(`Update asset sha256 mismatch: expected ${expectedSha256}, got ${actualSha256}`);
+          return { success: false, error: "Update failed integrity verification (sha256 mismatch)" };
+        }
+        logger.info("Update asset sha256 verified");
+      } else {
+        logger.warn("Update manifest carries no sha256 for this asset; integrity check skipped");
+      }
 
       return {
         success: true,
