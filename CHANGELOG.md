@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-01
+
 ### Added
 
 - Startup splash: the window opens on a breathing logo and a shimmer wordmark in the saved theme (painted before React mounts) and crossfades into the app on the first render, instead of a blank dark page
