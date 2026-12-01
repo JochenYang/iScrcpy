@@ -171,7 +171,80 @@
     "copied": "Copied",
     "browse": "Browse",
     "save": "Save Settings",
-    "saved": "Settings saved"
+    "saved": "Settings saved",
+    "inputSection": "Input",
+    "keyboardMode": {
+      "label": "Keyboard Mode",
+      "desc": "How keyboard events reach the device. UHID and AOA simulate a physical keyboard and need the device keyboard layout configured first.",
+      "sdk": "SDK (default)",
+      "uhid": "UHID (virtual HID)",
+      "aoa": "AOA (USB only)"
+    },
+    "mouseMode": {
+      "label": "Mouse Mode",
+      "desc": "How mouse input reaches the device. UHID and AOA simulate a physical mouse; AOA only works over USB.",
+      "sdk": "SDK (default)",
+      "uhid": "UHID (virtual HID)",
+      "aoa": "AOA (USB only)"
+    },
+    "shortcutMod": {
+      "label": "Shortcut Modifier",
+      "desc": "Modifier keys for scrcpy shortcuts. Default is Left Alt + Left Super.",
+      "none": "Default (Alt + Super)",
+      "lctrl": "Left Ctrl",
+      "rctrl": "Right Ctrl",
+      "lalt": "Left Alt",
+      "ralt": "Right Alt",
+      "lsuper": "Left Super",
+      "rsuper": "Right Super"
+    },
+    "audioSource": {
+      "label": "Audio Source",
+      "desc": "Output forwards all device audio and mutes on-device playback; Playback captures app audio and keeps it playing; Microphone captures the device microphone.",
+      "output": "Output (default)",
+      "playback": "Playback",
+      "mic": "Microphone"
+    },
+    "audioDup": "Keep Playing on Device",
+    "audioDupDesc": "Only available with the Playback source: play audio on the device while forwarding it.",
+    "turnScreenOff": "Turn Screen Off",
+    "turnScreenOffDesc": "Turn the device screen off as soon as mirroring starts (the mirror keeps running).",
+    "powerOffOnClose": "Power Off Screen on Close",
+    "powerOffOnCloseDesc": "Power the device screen off when scrcpy exits.",
+    "recordFormat": {
+      "label": "Recording Format",
+      "desc": "Container written while recording. MKV survives an unexpected kill; MP4 may be left without an index.",
+      "mkv": "MKV (crash-safe)",
+      "mp4": "MP4 (widest compatibility)"
+    },
+    "recordOrientation": {
+      "label": "Recording Orientation",
+      "desc": "Rotate the recorded video clockwise. 0 keeps the device orientation.",
+      "0": "0° (default)",
+      "90": "90°",
+      "180": "180°",
+      "270": "270°"
+    },
+    "noWindow": "No Mirror Window",
+    "noWindowDesc": "Record without opening a window. Only applied while recording; ignored for normal mirroring.",
+    "virtualDisplayTitle": "Virtual Display",
+    "newDisplay": {
+      "label": "Virtual Display",
+      "desc": "Create a separate Android display instead of mirroring the main screen.",
+      "size": "Resolution and Density",
+      "sizeDesc": "Empty uses the main display size and density. Format: 1920x1080 or 1920x1080/420.",
+      "needsVideo": "Needs the video stream enabled — scrcpy rejects a virtual display with --no-video.",
+      "startApp": "Start App (package)",
+      "startAppDesc": "Package name started on launch, optionally prefixed with \"?\" to match by app name (e.g. ?firefox)."
+    },
+    "cameraId": "Camera ID",
+    "cameraIdDesc": "Camera id reported by the device. Leave empty to let scrcpy pick the first camera.",
+    "displayId": "Display ID",
+    "displayIdDesc": "Device display id to mirror. Leave empty for the main display (0).",
+    "targetDevice": "Target Device",
+    "noConnectedDevice": "No connected device — connect one to read its cameras and displays.",
+    "readFromDevice": "Read from Device",
+    "readDeviceListFailed": "Could not read the device list — keep entering the value manually."
   },
   "encoding": {
     "title": "Encoding Settings",
@@ -225,7 +298,19 @@
     "browse": "Browse",
     "defaultPath": "{{path}} (default)",
     "save": "Save Settings",
-    "saved": "Settings saved"
+    "saved": "Settings saved",
+    "logSection": "Logging",
+    "verbosity": {
+      "label": "Scrcpy Log Level",
+      "desc": "Verbosity of the scrcpy process output (visible on the logs page).",
+      "verbose": "Verbose",
+      "debug": "Debug",
+      "info": "Info (default)",
+      "warn": "Warning",
+      "error": "Error"
+    },
+    "printFps": "Print Frame Rate",
+    "printFpsDesc": "Log the current frame rate to the scrcpy output."
   },
   "about": {
     "title": "About",

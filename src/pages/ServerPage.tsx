@@ -30,6 +30,8 @@ interface VersionInfo {
   server: boolean;
 }
 
+type Verbosity = "verbose" | "debug" | "info" | "warn" | "error";
+
 export default function ServerPage() {
   const { t } = useTranslation();
   const [settings, setSettings] = useState<ServerSettings>({
@@ -39,6 +41,12 @@ export default function ServerPage() {
     scrcpyPath: "",
     adbPath: "",
   });
+  // These are scrcpy launch flags, so they live in the display settings slice
+  // (buildScrcpyArgs reads display) but are edited here next to the log level.
+  const [logSettings, setLogSettings] = useState<{
+    verbosity: Verbosity;
+    printFps: boolean;
+  }>({ verbosity: "info", printFps: false });
   const [versions, setVersions] = useState<VersionInfo>({
     scrcpy: "",
     adb: "",
@@ -64,6 +72,12 @@ export default function ServerPage() {
     if (result.server) {
       setSettings((prev) => ({ ...prev, ...result.server }));
     }
+    if (result.display) {
+      setLogSettings({
+        verbosity: result.display.verbosity ?? "info",
+        printFps: Boolean(result.display.printFps),
+      });
+    }
   };
 
   const loadVersionInfo = async () => {
@@ -84,7 +98,14 @@ export default function ServerPage() {
 
   const handleSave = async () => {
     setSaving(true);
-    await electronAPI.saveSettings("server", settings);
+    // Log flags are scrcpy argv flags owned by the display settings slice.
+    await electronAPI.saveSettings({
+      server: settings,
+      display: {
+        verbosity: logSettings.verbosity,
+        printFps: logSettings.printFps,
+      },
+    });
     showSuccess(t("server.saved"));
     setSaving(false);
     setSaved(true);
@@ -226,6 +247,54 @@ export default function ServerPage() {
               setSettings({ ...settings, cleanup: checked })
             }
             ariaLabel={t("server.cleanup")}
+          />
+        </label>
+      </section>
+
+      <section className="flex flex-col gap-6 rounded-2xl border border-border bg-card p-6">
+        <h2 className="flex items-center gap-2 text-base font-medium">
+          <FileCode size={18} className="text-primary" />
+          {t("server.logSection")}
+        </h2>
+
+        <div className="flex flex-col gap-2">
+          <label className="text-sm text-muted-foreground">{t("server.verbosity.label")}</label>
+          <Select
+            value={logSettings.verbosity}
+            onValueChange={(value) =>
+              setLogSettings({
+                ...logSettings,
+                verbosity: value as Verbosity,
+              })
+            }
+            open={openSelect === "verbosity"}
+            onOpenChange={(open) => setOpenSelect(open ? "verbosity" : null)}
+          >
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="verbose">{t("server.verbosity.verbose")}</SelectItem>
+              <SelectItem value="debug">{t("server.verbosity.debug")}</SelectItem>
+              <SelectItem value="info">{t("server.verbosity.info")}</SelectItem>
+              <SelectItem value="warn">{t("server.verbosity.warn")}</SelectItem>
+              <SelectItem value="error">{t("server.verbosity.error")}</SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">{t("server.verbosity.desc")}</p>
+        </div>
+
+        <label className="flex items-center justify-between gap-6">
+          <span className="flex flex-col gap-1">
+            <span className="text-sm font-medium">{t("server.printFps")}</span>
+            <span className="text-xs text-muted-foreground">{t("server.printFpsDesc")}</span>
+          </span>
+          <Switch
+            checked={logSettings.printFps}
+            onCheckedChange={(checked) =>
+              setLogSettings({ ...logSettings, printFps: checked })
+            }
+            ariaLabel={t("server.printFps")}
           />
         </label>
       </section>

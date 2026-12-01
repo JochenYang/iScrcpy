@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Missing i18n keys: `devices.toast.cameraStarted` / `cameraStopped` for es-ES, fr-FR, ja-JP, ko-KR, tr-TR, and `encoding.clickToRetry` for all locales
 - Camera facing selector (front / back / external); the independent camera window honours the audio preference
+- scrcpy 5.0.1 flags exposed in Display settings via `buildScrcpyArgs()`: `--keyboard` / `--mouse` (SDK / UHID / AOA), `--audio-source` (output / playback / mic) with `--audio-dup`, `-S` / `--power-off-on-close`, `--record-format` / `--record-orientation` (recordings now default to crash-safe MKV; a custom path naming another container is renamed to match the format), `--no-window` (record only), `--new-display` / `--start-app` / `--display-id`, `--shortcut-mod`, and `--verbosity` / `--print-fps` on Server settings
+- `list-cameras` / `list-displays` IPC handlers and "Read from Device" buttons, so camera and display ids can be picked from a live device instead of typed by hand
 - Project documentation: `docs/README.md` index, `docs/architecture.md`, `docs/development.md`, `docs/design-system.md`, `docs/plans/`
 
 ### Removed

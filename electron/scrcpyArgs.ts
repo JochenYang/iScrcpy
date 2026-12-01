@@ -36,6 +36,37 @@ export interface ScrcpyDisplaySettings {
   cameraFps: number;
   windowBorderless: boolean;
   disableScreensaver: boolean;
+  /** Input injection mode; "sdk" is scrcpy's default and emits no flag. */
+  keyboardMode?: "sdk" | "uhid" | "aoa";
+  mouseMode?: "sdk" | "uhid" | "aoa";
+  /** Audio capture source; "output" is scrcpy's default and emits no flag. */
+  audioSource?: "output" | "playback" | "mic";
+  /** Only meaningful with audioSource "playback" (keeps audio playing on the device). */
+  audioDup?: boolean;
+  /** -S: turn the device screen off as soon as mirroring starts. */
+  turnScreenOff?: boolean;
+  /** --power-off-on-close: power the device screen off when scrcpy exits. */
+  powerOffOnClose?: boolean;
+  /** Recording container; defaults to "mkv" (crash-safe) when recording. */
+  recordFormat?: "mp4" | "mkv";
+  /** Recording rotation; 0 is scrcpy's default and emits no flag. */
+  recordOrientation?: 0 | 90 | 180 | 270;
+  /** Create a virtual display instead of mirroring the main one. */
+  newDisplay?: boolean;
+  /** "WxH" or "WxH/dpi"; empty means main display size and density. */
+  newDisplaySize?: string;
+  /** Android package to start (optional "?" prefix selects by app name prefix). */
+  startApp?: string;
+  /** --no-window: only emitted while recording (otherwise nothing would show). */
+  noWindow?: boolean;
+  /** Keyboard shortcut modifier combination; empty keeps scrcpy's default. */
+  shortcutMod?: "" | "lctrl" | "rctrl" | "lalt" | "ralt" | "lsuper" | "rsuper";
+  /** scrcpy log level; "info" is scrcpy's default and emits no flag. */
+  verbosity?: "verbose" | "debug" | "info" | "warn" | "error";
+  /** --print-fps: log the current frame rate to stdout. */
+  printFps?: boolean;
+  /** Mirror a specific device display id instead of the main one. */
+  displayId?: string;
   /** Kept for settings compatibility; scrcpy has no --record-audio flag. */
   recordAudio?: boolean;
 }
@@ -138,6 +169,94 @@ function pushCameraSelection(args: string[], display: ScrcpyDisplaySettings): vo
   }
 }
 
+/**
+ * Case-insensitive whitelist match. Settings files are untrusted at runtime, so
+ * anything not in the list is dropped instead of being forwarded to scrcpy.
+ */
+function normalizeChoice<T extends string>(
+  value: string | undefined,
+  allowed: readonly T[]
+): T | null {
+  if (!value) {
+    return null;
+  }
+  const lower = value.trim().toLowerCase();
+  return (allowed as readonly string[]).includes(lower) ? (lower as T) : null;
+}
+
+const KEYBOARD_MODES = ["sdk", "uhid", "aoa"] as const;
+const MOUSE_MODES = ["sdk", "uhid", "aoa"] as const;
+const AUDIO_SOURCES = ["output", "playback", "mic"] as const;
+const RECORD_FORMATS = ["mp4", "mkv"] as const;
+const SHORTCUT_MODS = ["lctrl", "rctrl", "lalt", "ralt", "lsuper", "rsuper"] as const;
+const VERBOSITY_LEVELS = ["verbose", "debug", "info", "warn", "error"] as const;
+
+/** Recording container; missing setting means mkv (crash-safe default). */
+function normalizeRecordFormat(value: string | undefined): "mp4" | "mkv" | null {
+  if (value === undefined || value.trim() === "") {
+    return "mkv";
+  }
+  return normalizeChoice(value, RECORD_FORMATS);
+}
+
+/** Only 90/180/270 are emitted; 0, missing and invalid values keep scrcpy's default. */
+function normalizeRecordOrientation(value: number | undefined): number | null {
+  return value === 90 || value === 180 || value === 270 ? value : null;
+}
+
+/**
+ * Empty means "use the main display size and density" (bare --new-display).
+ * Returns "" for that case, a canonical "WxH[/dpi]" string when valid, null when invalid.
+ */
+function normalizeNewDisplaySize(size: string | undefined): string | null {
+  if (size === undefined) {
+    return "";
+  }
+  const trimmed = size.trim();
+  if (trimmed === "") {
+    return "";
+  }
+  const match = trimmed.match(/^(\d{1,5})[xX](\d{1,5})(?:\/(\d{1,4}))?$/);
+  if (!match) {
+    return null;
+  }
+  const dpi = match[3] ? `/${match[3]}` : "";
+  return `${match[1]}x${match[2]}${dpi}`;
+}
+
+/** Android package name, optionally prefixed by "?" (prefix match by app name). */
+function normalizeStartApp(app: string | undefined): string | null {
+  if (!app) {
+    return null;
+  }
+  const trimmed = app.trim();
+  return /^\??[A-Za-z0-9_.]+$/.test(trimmed) ? trimmed : null;
+}
+
+/** Keyboard, mouse and audio source flags shared by every screen launch path. */
+function pushInputAndAudio(
+  args: string[],
+  display: ScrcpyDisplaySettings,
+  enableAudio: boolean
+): void {
+  const keyboard = normalizeChoice(display.keyboardMode, KEYBOARD_MODES);
+  if (keyboard && keyboard !== "sdk") {
+    args.push(`--keyboard=${keyboard}`);
+  }
+  const mouse = normalizeChoice(display.mouseMode, MOUSE_MODES);
+  if (mouse && mouse !== "sdk") {
+    args.push(`--mouse=${mouse}`);
+  }
+  const audioSource = normalizeChoice(display.audioSource, AUDIO_SOURCES);
+  if (audioSource && audioSource !== "output") {
+    args.push(`--audio-source=${audioSource}`);
+  }
+  // --audio-dup is only accepted with --audio-source=playback and audio enabled.
+  if (display.audioDup && audioSource === "playback" && enableAudio) {
+    args.push("--audio-dup");
+  }
+}
+
 function normalizeVideoCodec(videoCodec: string): string | null {
   if (!videoCodec || videoCodec === "h264" || videoCodec === "h264 (default)") {
     return null;
@@ -216,17 +335,61 @@ export function buildScrcpyArgs(options: BuildScrcpyArgsOptions): string[] {
   if (display.stayAwake) args.push("--stay-awake");
   if (display.windowBorderless) args.push("--window-borderless");
   if (display.disableScreensaver) args.push("--disable-screensaver");
+  if (display.turnScreenOff) args.push("-S");
+  if (display.powerOffOnClose) args.push("--power-off-on-close");
+
+  // scrcpy rejects these with a camera source: "--new-display/--display-id is
+  // only available with --video-source=display". It also refuses both at once
+  // ("Cannot specify both --display-id and --new-display"), so the virtual
+  // display wins and the display id is dropped for that launch. Lastly
+  // "--new-display is incompatible with --no-video": without a video stream the
+  // virtual display is dropped too, and the display id is not used in its place.
+  if (!cameraMode) {
+    if (display.newDisplay) {
+      if (display.enableVideo) {
+        const size = normalizeNewDisplaySize(display.newDisplaySize);
+        if (size === "") {
+          args.push("--new-display");
+        } else if (size) {
+          args.push(`--new-display=${size}`);
+        }
+      }
+    } else {
+      const displayId = display.displayId?.trim();
+      if (displayId) {
+        args.push(`--display-id=${displayId}`);
+      }
+    }
+  }
+  const startApp = normalizeStartApp(display.startApp);
+  if (startApp) {
+    args.push(`--start-app=${startApp}`);
+  }
 
   if (!display.enableVideo) args.push("--no-video");
   if (!enableAudio) args.push("--no-audio");
+  pushInputAndAudio(args, display, enableAudio);
 
-  if (shouldRecord(display, options.forceRecord)) {
+  const recording = shouldRecord(display, options.forceRecord);
+  if (recording) {
     args.push("--record");
     args.push(options.resolvedRecordPath || "recording.mp4");
+    const recordFormat = normalizeRecordFormat(display.recordFormat);
+    if (recordFormat) {
+      args.push(`--record-format=${recordFormat}`);
+    }
+    const recordOrientation = normalizeRecordOrientation(display.recordOrientation);
+    if (recordOrientation) {
+      args.push(`--record-orientation=${recordOrientation}`);
+    }
     // Intentionally no --record-audio (removed in scrcpy 4.x; audio follows enableAudio).
   }
-  if (display.recordTimeLimit > 0 && shouldRecord(display, options.forceRecord)) {
+  if (display.recordTimeLimit > 0 && recording) {
     args.push("--time-limit", String(display.recordTimeLimit));
+  }
+  // --no-window without recording would hide the only output; only emit with --record.
+  if (recording && display.noWindow) {
+    args.push("--no-window");
   }
 
   if (cameraMode) {
@@ -260,6 +423,18 @@ export function buildScrcpyArgs(options: BuildScrcpyArgsOptions): string[] {
 
   // bitrateMode is intentionally never mapped: scrcpy 5.x has no CBR/VBR CLI switch.
 
+  const verbosity = normalizeChoice(display.verbosity, VERBOSITY_LEVELS);
+  if (verbosity && verbosity !== "info") {
+    args.push(`--verbosity=${verbosity}`);
+  }
+  if (display.printFps) {
+    args.push("--print-fps");
+  }
+  const shortcutMod = normalizeChoice(display.shortcutMod, SHORTCUT_MODS);
+  if (shortcutMod) {
+    args.push(`--shortcut-mod=${shortcutMod}`);
+  }
+
   if (server.tunnelMode === "forward") args.push("--force-adb-forward");
   if (server.cleanup === false) args.push("--no-cleanup");
 
@@ -281,4 +456,45 @@ export function argvUsesCameraSource(args: string[]): boolean {
       a === "camera" && args[args.indexOf(a) - 1] === "--video-source" ||
       a.startsWith("--video-source=camera")
   );
+}
+
+/**
+ * Parse `scrcpy --list-cameras` / `--list-displays` output into ids.
+ *
+ * Real scrcpy 5.0.1 output puts the ids on `--camera-id=N` / `--display-id=N`
+ * lines (4-space indent, descriptions after the id), so those are matched
+ * first. Other layouts fall back to the first token of each data line; banner
+ * and log lines are skipped so they cannot leak into the list.
+ */
+export function parseScrcpyListIds(
+  raw: string,
+  kind: "camera" | "display"
+): string[] {
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  const idPattern = new RegExp(`--${kind}-id=([\\w:.-]+)`);
+
+  const push = (value: string) => {
+    if (seen.has(value)) return;
+    seen.add(value);
+    ids.push(value);
+  };
+
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+
+    const idMatch = trimmed.match(idPattern);
+    if (idMatch) {
+      push(idMatch[1]);
+      continue;
+    }
+
+    // Unknown layout: only a line that starts with a bare number is an id, so adb
+    // noise ("adb: error: device offline", "- 0 (back)") and prose never leak in.
+    const bare = trimmed.match(/^(\d+)\b/);
+    if (bare) push(bare[1]);
+  }
+
+  return ids;
 }

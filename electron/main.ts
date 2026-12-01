@@ -6,7 +6,7 @@ import { logger } from "./logger";
 import { Adb } from "@devicefarmer/adbkit";
 import prettyBytes from "pretty-bytes";
 import { download } from "electron-dl";
-import { buildScrcpyArgs } from "./scrcpyArgs";
+import { buildScrcpyArgs, parseScrcpyListIds } from "./scrcpyArgs";
 import {
   beginIntentionalRestart,
   clearSessionOverrides,
@@ -142,42 +142,51 @@ function startAdbServer(): Promise<void> {
 }
 
 // Helper function to get default recording path
-function getDefaultRecordPath(deviceId: string): string {
+/** File extension matching `--record-format`; mkv is the default because it survives a kill. */
+function recordExtension(format: string | undefined): string {
+  return format === "mp4" ? ".mp4" : ".mkv";
+}
+
+function getDefaultRecordPath(deviceId: string, ext: string = ".mkv"): string {
   const downloadsPath = app.getPath("downloads");
-  const fileName = `recording_${deviceId.replace(/[:.]/g, "_")}.mp4`;
+  const fileName = `recording_${deviceId.replace(/[:.]/g, "_")}${ext}`;
   return path.join(downloadsPath, fileName);
 }
 
 // Helper function to resolve recording path (handle directory vs file path)
 function resolveRecordPath(
   customPath: string | undefined,
-  deviceId: string
+  deviceId: string,
+  ext: string = ".mkv"
 ): string {
   if (!customPath || customPath.trim() === "") {
-    return getDefaultRecordPath(deviceId);
+    return getDefaultRecordPath(deviceId, ext);
   }
 
   // Check if path is a directory (ends with path separator or is a directory)
   const customTrimmedPath = customPath.trim();
 
-  // Check if path has file extension
-  if (customTrimmedPath.match(/\.(mp4|mkv|webm|avi)$/i)) {
-    return customTrimmedPath;
+  // scrcpy forces the container from --record-format but keeps the file name, so
+  // a path naming another container would get the wrong bytes under its
+  // extension ("foo.mp4" holding Matroska): rename it to the configured format.
+  const videoExtension = /\.(mp4|mkv|webm|avi)$/i;
+  if (videoExtension.test(customTrimmedPath)) {
+    return customTrimmedPath.replace(videoExtension, ext);
   }
 
   // Check if path is a directory (doesn't have extension or ends with backslash)
   try {
     if (existsSync(customTrimmedPath) && lstatSync(customTrimmedPath).isDirectory()) {
-      const fileName = `recording_${deviceId.replace(/[:.]/g, "_")}.mp4`;
+      const fileName = `recording_${deviceId.replace(/[:.]/g, "_")}${ext}`;
       return path.join(customTrimmedPath, fileName);
     }
   } catch (e) {
     // Path doesn't exist, will be created by scrcpy
   }
 
-  // If no extension, append .mp4
+  // If no extension, append the configured format's extension
   if (!customTrimmedPath.match(/\.[a-zA-Z0-9]+$/)) {
-    return customTrimmedPath + ".mp4";
+    return customTrimmedPath + ext;
   }
 
   return customTrimmedPath;
@@ -275,6 +284,50 @@ function getEncodersFromDevice(
   });
 }
 
+// List cameras / displays exposed by scrcpy on the device
+interface DeviceTargetListResult {
+  success: boolean;
+  raw: string;
+  items: string[];
+  error?: string;
+}
+
+/**
+ * Loose parser for `scrcpy --list-cameras` / `--list-displays` output lives in
+ * scrcpyArgs.ts (`parseScrcpyListIds`) so it can be unit-tested against real output.
+ */
+function listDeviceTargets(
+  deviceId: string,
+  listFlag: "--list-cameras" | "--list-displays"
+): Promise<DeviceTargetListResult> {
+  return new Promise((resolve) => {
+    const scrcpyPath = getScrcpyPath();
+    const kind = listFlag === "--list-cameras" ? "camera" as const : "display" as const;
+    logger.debug(`Listing ${listFlag} for device ${deviceId}`);
+
+    execFile(
+      scrcpyPath,
+      ["-s", deviceId, listFlag],
+      // Same ADB as the launch paths: a custom adb path must not hit a different adb server.
+      { encoding: "utf8", timeout: 15000, env: { ...process.env, ADB: getAdbPath() } },
+      (error, stdout, stderr) => {
+        const raw = stdout || "";
+        if (error) {
+          logger.warn(`Failed to run ${listFlag}: ${error.message}`);
+          resolve({
+            success: false,
+            raw,
+            items: parseScrcpyListIds(raw, kind),
+            error: (stderr && stderr.trim()) || error.message,
+          });
+          return;
+        }
+        resolve({ success: true, raw, items: parseScrcpyListIds(raw, kind) });
+      }
+    );
+  });
+}
+
 // Platform-specific paths
 function getPlatformFolder(): string {
   switch (process.platform) {
@@ -338,6 +391,22 @@ interface DisplaySettings {
   cameraFps: number;
   windowBorderless: boolean;
   disableScreensaver: boolean;
+  keyboardMode?: "sdk" | "uhid" | "aoa";
+  mouseMode?: "sdk" | "uhid" | "aoa";
+  audioSource?: "output" | "playback" | "mic";
+  audioDup?: boolean;
+  turnScreenOff?: boolean;
+  powerOffOnClose?: boolean;
+  recordFormat?: "mp4" | "mkv";
+  recordOrientation?: 0 | 90 | 180 | 270;
+  newDisplay?: boolean;
+  newDisplaySize?: string;
+  startApp?: string;
+  noWindow?: boolean;
+  shortcutMod?: "" | "lctrl" | "rctrl" | "lalt" | "ralt" | "lsuper" | "rsuper";
+  verbosity?: "verbose" | "debug" | "info" | "warn" | "error";
+  printFps?: boolean;
+  displayId?: string;
 }
 
 interface EncodingSettings {
@@ -918,6 +987,22 @@ const settings: Settings = {
     cameraFps: 30,
     windowBorderless: false,
     disableScreensaver: false,
+    keyboardMode: "sdk",
+    mouseMode: "sdk",
+    audioSource: "output",
+    audioDup: false,
+    turnScreenOff: false,
+    powerOffOnClose: false,
+    recordFormat: "mkv", // crash-safe container; mp4 can be left without moov after a forced kill
+    recordOrientation: 0,
+    newDisplay: false,
+    newDisplaySize: "",
+    startApp: "",
+    noWindow: false,
+    shortcutMod: "",
+    verbosity: "info",
+    printFps: false,
+    displayId: "",
   },
   encoding: {
     videoCodec: "h264",
@@ -1536,7 +1621,7 @@ ipcMain.handle(
       encoding,
       server,
       resolvedRecordPath: display.record
-        ? resolveRecordPath(display.recordPath, deviceId)
+        ? resolveRecordPath(display.recordPath, deviceId, recordExtension(display.recordFormat))
         : undefined,
     });
 
@@ -2328,7 +2413,7 @@ async function restartScrcpySession(
     const willRecord =
       forceRecord === true || (forceRecord !== false && display.record);
     const recordPath = willRecord
-      ? resolveRecordPath(display.recordPath, deviceId)
+      ? resolveRecordPath(display.recordPath, deviceId, recordExtension(display.recordFormat))
       : undefined;
 
     const args = buildScrcpyArgs({
@@ -2419,7 +2504,11 @@ ipcMain.handle(
     deviceId: string
   ): Promise<{ success: boolean; error?: string }> => {
     logger.info(`Starting session recording for device: ${deviceId}`);
-    const recordPath = resolveRecordPath(settings.display.recordPath, deviceId);
+    const recordPath = resolveRecordPath(
+      settings.display.recordPath,
+      deviceId,
+      recordExtension(settings.display.recordFormat),
+    );
     logger.info(`Session recording path: ${recordPath}`);
     return restartScrcpySession(deviceId, { forceRecord: true });
   }
@@ -2574,7 +2663,11 @@ ipcMain.handle(
     deviceId: string
   ): Promise<{ success: boolean; error?: string }> => {
     logger.info(`Stopping session recording for device: ${deviceId}`);
-    const recordPath = resolveRecordPath(settings.display.recordPath, deviceId);
+    const recordPath = resolveRecordPath(
+      settings.display.recordPath,
+      deviceId,
+      recordExtension(settings.display.recordFormat),
+    );
 
     // Single restart path: restartScrcpySession merges forceRecord:false BEFORE
     // stopping the old process, so the exit handler cannot wipe session overrides.
@@ -2582,7 +2675,9 @@ ipcMain.handle(
 
     // Old process has exited and the file is closed — best-effort repair of tiny/corrupt
     // files. Repair failure is logged only and must not change the restart result.
-    if (!TEST_MODE && existsSync(recordPath)) {
+    // Matroska is written incrementally and survives a kill, so only mp4 needs repair.
+    // The container is --record-format's, and resolveRecordPath keeps the extension in step.
+    if (!TEST_MODE && recordExtension(settings.display.recordFormat) === ".mp4" && existsSync(recordPath)) {
       try {
         const fileSize = statSync(recordPath).size;
         logger.info(`Recording file: ${fileSize} bytes`);
@@ -2738,6 +2833,27 @@ ipcMain.handle(
       return { success: false, error: "Invalid device id" };
     }
     return getEncodersFromDevice(deviceId, codec);
+  }
+);
+
+// List device cameras / displays (scrcpy --list-*); UI falls back to manual input
+ipcMain.handle(
+  "list-cameras",
+  async (_, deviceId: string): Promise<DeviceTargetListResult> => {
+    if (!isValidDeviceId(deviceId)) {
+      return { success: false, raw: "", items: [], error: "Invalid device id" };
+    }
+    return listDeviceTargets(deviceId, "--list-cameras");
+  }
+);
+
+ipcMain.handle(
+  "list-displays",
+  async (_, deviceId: string): Promise<DeviceTargetListResult> => {
+    if (!isValidDeviceId(deviceId)) {
+      return { success: false, raw: "", items: [], error: "Invalid device id" };
+    }
+    return listDeviceTargets(deviceId, "--list-displays");
   }
 );
 

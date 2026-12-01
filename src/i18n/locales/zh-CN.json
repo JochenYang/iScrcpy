@@ -171,7 +171,80 @@
     "copied": "已复制",
     "browse": "浏览",
     "save": "保存设置",
-    "saved": "设置已保存"
+    "saved": "设置已保存",
+    "inputSection": "输入",
+    "keyboardMode": {
+      "label": "键盘模式",
+      "desc": "键盘事件发送到设备的方式。UHID / AOA 会模拟物理键盘，需要先在设备上配置键盘布局。",
+      "sdk": "SDK（默认）",
+      "uhid": "UHID（虚拟 HID）",
+      "aoa": "AOA（仅 USB）"
+    },
+    "mouseMode": {
+      "label": "鼠标模式",
+      "desc": "鼠标输入发送到设备的方式。UHID / AOA 会模拟物理鼠标，AOA 仅在 USB 下有效。",
+      "sdk": "SDK（默认）",
+      "uhid": "UHID（虚拟 HID）",
+      "aoa": "AOA（仅 USB）"
+    },
+    "shortcutMod": {
+      "label": "快捷键修饰键",
+      "desc": "scrcpy 快捷键使用的修饰键。默认左 Alt + 左 Super。",
+      "none": "默认（Alt + Super）",
+      "lctrl": "左 Ctrl",
+      "rctrl": "右 Ctrl",
+      "lalt": "左 Alt",
+      "ralt": "右 Alt",
+      "lsuper": "左 Super",
+      "rsuper": "右 Super"
+    },
+    "audioSource": {
+      "label": "音频源",
+      "desc": "输出：转发全部音频并关闭设备端播放；播放：捕获应用音频并保留设备端播放；麦克风：捕获设备麦克风。",
+      "output": "输出（默认）",
+      "playback": "播放",
+      "mic": "麦克风"
+    },
+    "audioDup": "保留设备端播放",
+    "audioDupDesc": "仅播放音频源可用：转发的同时在设备上继续播放。",
+    "turnScreenOff": "熄屏镜像",
+    "turnScreenOffDesc": "镜像开始时立即关闭设备屏幕（镜像仍在运行）。",
+    "powerOffOnClose": "关闭时熄屏",
+    "powerOffOnCloseDesc": "scrcpy 退出时关闭设备屏幕。",
+    "recordFormat": {
+      "label": "录制格式",
+      "desc": "录制时写入的容器。MKV 在进程被强制结束时仍可播放；MP4 可能缺少索引。",
+      "mkv": "MKV（崩溃安全）",
+      "mp4": "MP4（兼容性最佳）"
+    },
+    "recordOrientation": {
+      "label": "录制方向",
+      "desc": "顺时针旋转录制画面。0 保持设备方向。",
+      "0": "0°（默认）",
+      "90": "90°",
+      "180": "180°",
+      "270": "270°"
+    },
+    "noWindow": "仅录制时无窗口",
+    "noWindowDesc": "不打开镜像窗口直接录制。仅在录制时生效，普通镜像忽略。",
+    "virtualDisplayTitle": "虚拟显示器",
+    "newDisplay": {
+      "label": "虚拟显示器",
+      "desc": "创建一个独立的 Android 显示器，而不是镜像主屏幕。",
+      "size": "分辨率与密度",
+      "sizeDesc": "留空使用主显示器的尺寸与密度。格式：1920x1080 或 1920x1080/420。",
+      "needsVideo": "需要先启用视频流：scrcpy 不允许虚拟显示器与 --no-video 同时使用。",
+      "startApp": "启动应用（包名）",
+      "startAppDesc": "启动时打开的应用包名，可加 \"?\" 前缀按应用名匹配（如 ?firefox）。"
+    },
+    "cameraId": "相机 ID",
+    "cameraIdDesc": "设备报告的相机 ID。留空由 scrcpy 选择第一个相机。",
+    "displayId": "显示 ID",
+    "displayIdDesc": "要镜像的设备显示器 ID。留空为主显示器（0）。",
+    "targetDevice": "目标设备",
+    "noConnectedDevice": "无已连接设备，连接后可读取相机与显示器列表。",
+    "readFromDevice": "从设备读取",
+    "readDeviceListFailed": "读取设备列表失败，请继续手动输入。"
   },
   "encoding": {
     "title": "编码设置",
@@ -225,7 +298,19 @@
     "browse": "浏览",
     "defaultPath": "{{path}}（默认）",
     "save": "保存设置",
-    "saved": "设置已保存"
+    "saved": "设置已保存",
+    "logSection": "日志",
+    "verbosity": {
+      "label": "scrcpy 日志级别",
+      "desc": "scrcpy 进程输出的详细程度（可在日志页查看）。",
+      "verbose": "详细",
+      "debug": "调试",
+      "info": "信息（默认）",
+      "warn": "警告",
+      "error": "错误"
+    },
+    "printFps": "打印帧率",
+    "printFpsDesc": "将当前帧率写入 scrcpy 输出。"
   },
   "about": {
     "title": "关于",

@@ -171,7 +171,80 @@
     "copied": "コピーしました",
     "browse": "参照",
     "save": "設定を保存",
-    "saved": "設定を保存しました"
+    "saved": "設定を保存しました",
+    "inputSection": "入力",
+    "keyboardMode": {
+      "label": "キーボードモード",
+      "desc": "キーボード入力をデバイスへ送る方式。UHID / AOA は物理キーボードをエミュレートするため、デバイス側でキーボードレイアウトの設定が必要です。",
+      "sdk": "SDK（デフォルト）",
+      "uhid": "UHID（仮想 HID）",
+      "aoa": "AOA（USB のみ）"
+    },
+    "mouseMode": {
+      "label": "マウスモード",
+      "desc": "マウス入力をデバイスへ送る方式。UHID / AOA は物理マウスをエミュレートし、AOA は USB 接続時のみ動作します。",
+      "sdk": "SDK（デフォルト）",
+      "uhid": "UHID（仮想 HID）",
+      "aoa": "AOA（USB のみ）"
+    },
+    "shortcutMod": {
+      "label": "ショートカット修飾キー",
+      "desc": "scrcpy ショートカットの修飾キー。デフォルトは左 Alt + 左 Super。",
+      "none": "デフォルト（Alt + Super）",
+      "lctrl": "左 Ctrl",
+      "rctrl": "右 Ctrl",
+      "lalt": "左 Alt",
+      "ralt": "右 Alt",
+      "lsuper": "左 Super",
+      "rsuper": "右 Super"
+    },
+    "audioSource": {
+      "label": "音声ソース",
+      "desc": "出力：すべての音声を転送しデバイス側の再生を停止します。再生：アプリの音声を取得しデバイス側でも再生します。マイク：デバイスのマイクを取得します。",
+      "output": "出力（デフォルト）",
+      "playback": "再生",
+      "mic": "マイク"
+    },
+    "audioDup": "デバイス側でも再生",
+    "audioDupDesc": "「再生」ソースのみ有効：転送しながらデバイスでも再生します。",
+    "turnScreenOff": "画面をオフにしてミラー",
+    "turnScreenOffDesc": "ミラー開始時にデバイスの画面をオフにします（ミラーは継続）。",
+    "powerOffOnClose": "終了時に画面をオフ",
+    "powerOffOnCloseDesc": "scrcpy の終了時にデバイスの画面をオフにします。",
+    "recordFormat": {
+      "label": "録画フォーマット",
+      "desc": "録画時のコンテナ。MKV は強制終了でも再生できます。MP4 はインデックスが欠ける場合があります。",
+      "mkv": "MKV（クラッシュに強い）",
+      "mp4": "MP4（互換性重視）"
+    },
+    "recordOrientation": {
+      "label": "録画の向き",
+      "desc": "録画映像を時計回りに回転します。0 はデバイスの向きのままです。",
+      "0": "0°（デフォルト）",
+      "90": "90°",
+      "180": "180°",
+      "270": "270°"
+    },
+    "noWindow": "録画時にウィンドウを開かない",
+    "noWindowDesc": "ミラーウィンドウを開かずに録画します。録画時のみ有効で、通常のミラーでは無視されます。",
+    "virtualDisplayTitle": "仮想ディスプレイ",
+    "newDisplay": {
+      "label": "仮想ディスプレイ",
+      "desc": "メイン画面をミラーせず、独立した Android ディスプレイを作成します。",
+      "size": "解像度と密度",
+      "sizeDesc": "空欄ならメイン画面のサイズと密度を使用します。形式：1920x1080 または 1920x1080/420。",
+      "needsVideo": "先に映像を有効にしてください。scrcpy は仮想ディスプレイと --no-video の併用を拒否します。",
+      "startApp": "起動するアプリ（パッケージ名）",
+      "startAppDesc": "起動時に開くパッケージ名。\"?\" を付けるとアプリ名の前方一致で選択します（例：?firefox）。"
+    },
+    "cameraId": "カメラ ID",
+    "cameraIdDesc": "デバイスが報告するカメラ ID。空欄なら scrcpy が最初のカメラを選びます。",
+    "displayId": "ディスプレイ ID",
+    "displayIdDesc": "ミラーするデバイスのディスプレイ ID。空欄ならメインディスプレイ（0）。",
+    "targetDevice": "対象デバイス",
+    "noConnectedDevice": "接続中のデバイスがありません。接続するとカメラとディスプレイを読み取れます。",
+    "readFromDevice": "デバイスから読み取る",
+    "readDeviceListFailed": "デバイス一覧を読み取れませんでした。手動入力はそのまま使えます。"
   },
   "encoding": {
     "title": "エンコード設定",
@@ -225,7 +298,19 @@
     "browse": "参照",
     "defaultPath": "{{path}}（デフォルト）",
     "save": "設定を保存",
-    "saved": "設定を保存しました"
+    "saved": "設定を保存しました",
+    "logSection": "ログ",
+    "verbosity": {
+      "label": "scrcpy ログレベル",
+      "desc": "scrcpy プロセス出力の詳細度（ログページで確認できます）。",
+      "verbose": "詳細",
+      "debug": "デバッグ",
+      "info": "情報（デフォルト）",
+      "warn": "警告",
+      "error": "エラー"
+    },
+    "printFps": "フレームレートを出力",
+    "printFpsDesc": "現在のフレームレートを scrcpy 出力に記録します。"
   },
   "about": {
     "title": "について",

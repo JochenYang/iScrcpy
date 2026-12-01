@@ -167,6 +167,12 @@ contextBridge.exposeInMainWorld("electronAPI", {
   // Encoder management
   getEncoders: (deviceId: string, codec: string) => ipcRenderer.invoke("get-encoders", deviceId, codec),
 
+  // Device cameras / displays
+  listCameras: (deviceId: string) =>
+    ipcRenderer.invoke("list-cameras", deviceId),
+  listDisplays: (deviceId: string) =>
+    ipcRenderer.invoke("list-displays", deviceId),
+
   // Window controls
   windowMinimize: () => ipcRenderer.invoke("window-minimize"),
   windowMaximize: () => ipcRenderer.invoke("window-maximize"),

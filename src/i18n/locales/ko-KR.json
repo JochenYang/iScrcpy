@@ -171,7 +171,80 @@
     "copied": "복사됨",
     "browse": "찾아보기",
     "save": "설정 저장",
-    "saved": "설정이 저장되었습니다"
+    "saved": "설정이 저장되었습니다",
+    "inputSection": "입력",
+    "keyboardMode": {
+      "label": "키보드 모드",
+      "desc": "키보드 입력을 기기로 보내는 방식입니다. UHID / AOA는 물리 키보드를 에뮬레이션하므로 기기에서 키보드 레이아웃을 먼저 설정해야 합니다.",
+      "sdk": "SDK(기본)",
+      "uhid": "UHID(가상 HID)",
+      "aoa": "AOA(USB 전용)"
+    },
+    "mouseMode": {
+      "label": "마우스 모드",
+      "desc": "마우스 입력을 기기로 보내는 방식입니다. UHID / AOA는 물리 마우스를 에뮬레이션하며 AOA는 USB에서만 동작합니다.",
+      "sdk": "SDK(기본)",
+      "uhid": "UHID(가상 HID)",
+      "aoa": "AOA(USB 전용)"
+    },
+    "shortcutMod": {
+      "label": "단축키 보조키",
+      "desc": "scrcpy 단축키의 보조키입니다. 기본값은 왼쪽 Alt + 왼쪽 Super입니다.",
+      "none": "기본(Alt + Super)",
+      "lctrl": "왼쪽 Ctrl",
+      "rctrl": "오른쪽 Ctrl",
+      "lalt": "왼쪽 Alt",
+      "ralt": "오른쪽 Alt",
+      "lsuper": "왼쪽 Super",
+      "rsuper": "오른쪽 Super"
+    },
+    "audioSource": {
+      "label": "오디오 소스",
+      "desc": "출력: 모든 오디오를 전달하고 기기 재생을 끕니다. 재생: 앱 오디오를 캡처하고 기기에서도 재생합니다. 마이크: 기기 마이크를 캡처합니다.",
+      "output": "출력(기본)",
+      "playback": "재생",
+      "mic": "마이크"
+    },
+    "audioDup": "기기에서 계속 재생",
+    "audioDupDesc": "재생 소스에서만 사용할 수 있습니다. 전달하면서 기기에서도 재생합니다.",
+    "turnScreenOff": "화면 끄고 미러링",
+    "turnScreenOffDesc": "미러링 시작 시 기기 화면을 바로 끕니다(미러링은 계속됨).",
+    "powerOffOnClose": "종료 시 화면 끄기",
+    "powerOffOnCloseDesc": "scrcpy 종료 시 기기 화면을 끕니다.",
+    "recordFormat": {
+      "label": "녹화 형식",
+      "desc": "녹화 컨테이너입니다. MKV는 강제 종료 후에도 재생되며 MP4는 인덱스가 없을 수 있습니다.",
+      "mkv": "MKV(충돌 안전)",
+      "mp4": "MP4(호환성 우선)"
+    },
+    "recordOrientation": {
+      "label": "녹화 방향",
+      "desc": "녹화 영상을 시계 방향으로 회전합니다. 0은 기기 방향을 유지합니다.",
+      "0": "0°(기본)",
+      "90": "90°",
+      "180": "180°",
+      "270": "270°"
+    },
+    "noWindow": "녹화 시 창 없이",
+    "noWindowDesc": "미러 창을 열지 않고 녹화합니다. 녹화 중에만 적용되고 일반 미러링에서는 무시됩니다.",
+    "virtualDisplayTitle": "가상 디스플레이",
+    "newDisplay": {
+      "label": "가상 디스플레이",
+      "desc": "메인 화면을 미러링하는 대신 별도의 Android 디스플레이를 만듭니다.",
+      "size": "해상도 및 밀도",
+      "sizeDesc": "비우면 메인 디스플레이 크기와 밀도를 사용합니다. 형식: 1920x1080 또는 1920x1080/420.",
+      "needsVideo": "먼저 비디오를 켜야 합니다. scrcpy는 가상 디스플레이와 --no-video를 함께 거부합니다.",
+      "startApp": "앱 시작(패키지명)",
+      "startAppDesc": "시작할 패키지명입니다. \"?\"를 붙이면 앱 이름 접두사로 선택합니다(예: ?firefox)."
+    },
+    "cameraId": "카메라 ID",
+    "cameraIdDesc": "기기가 보고한 카메라 ID입니다. 비우면 scrcpy가 첫 번째 카메라를 선택합니다.",
+    "displayId": "디스플레이 ID",
+    "displayIdDesc": "미러링할 기기 디스플레이 ID입니다. 비우면 메인 디스플레이(0)입니다.",
+    "targetDevice": "대상 기기",
+    "noConnectedDevice": "연결된 기기가 없습니다. 연결하면 카메라와 디스플레이를 읽을 수 있습니다.",
+    "readFromDevice": "기기에서 읽기",
+    "readDeviceListFailed": "기기 목록을 읽지 못했습니다. 수동 입력을 계속 사용하세요."
   },
   "encoding": {
     "title": "인코딩 설정",
@@ -225,7 +298,19 @@
     "browse": "찾아보기",
     "defaultPath": "{{path}} (기본값)",
     "save": "설정 저장",
-    "saved": "설정이 저장되었습니다"
+    "saved": "설정이 저장되었습니다",
+    "logSection": "로그",
+    "verbosity": {
+      "label": "scrcpy 로그 수준",
+      "desc": "scrcpy 프로세스 출력의 상세 수준입니다(로그 페이지에서 확인).",
+      "verbose": "상세",
+      "debug": "디버그",
+      "info": "정보(기본)",
+      "warn": "경고",
+      "error": "오류"
+    },
+    "printFps": "프레임률 출력",
+    "printFpsDesc": "현재 프레임률을 scrcpy 출력에 기록합니다."
   },
   "about": {
     "title": "정보",

@@ -171,7 +171,80 @@
     "copied": "Copiado",
     "browse": "Examinar",
     "save": "Guardar Configuración",
-    "saved": "Configuración guardada"
+    "saved": "Configuración guardada",
+    "inputSection": "Entrada",
+    "keyboardMode": {
+      "label": "Modo de teclado",
+      "desc": "Cómo llegan los eventos de teclado al dispositivo. UHID y AOA simulan un teclado físico y requieren configurar la distribución en el dispositivo.",
+      "sdk": "SDK (predeterminado)",
+      "uhid": "UHID (HID virtual)",
+      "aoa": "AOA (solo USB)"
+    },
+    "mouseMode": {
+      "label": "Modo de ratón",
+      "desc": "Cómo llega la entrada del ratón al dispositivo. UHID y AOA simulan un ratón físico; AOA solo funciona por USB.",
+      "sdk": "SDK (predeterminado)",
+      "uhid": "UHID (HID virtual)",
+      "aoa": "AOA (solo USB)"
+    },
+    "shortcutMod": {
+      "label": "Modificador de atajos",
+      "desc": "Teclas modificadoras de los atajos de scrcpy. Predeterminado: Alt izq. + Super izq.",
+      "none": "Predeterminado (Alt + Super)",
+      "lctrl": "Ctrl izquierdo",
+      "rctrl": "Ctrl derecho",
+      "lalt": "Alt izquierdo",
+      "ralt": "Alt derecho",
+      "lsuper": "Super izquierdo",
+      "rsuper": "Super derecho"
+    },
+    "audioSource": {
+      "label": "Fuente de audio",
+      "desc": "Salida: reenvía todo el audio y silencia la reproducción en el dispositivo. Reproducción: captura el audio de las apps y lo mantiene sonando. Micrófono: captura el micrófono del dispositivo.",
+      "output": "Salida (predeterminada)",
+      "playback": "Reproducción",
+      "mic": "Micrófono"
+    },
+    "audioDup": "Seguir reproduciendo en el dispositivo",
+    "audioDupDesc": "Solo disponible con la fuente Reproducción: reproduce en el dispositivo mientras se reenvía.",
+    "turnScreenOff": "Apagar pantalla al espejar",
+    "turnScreenOffDesc": "Apaga la pantalla del dispositivo al iniciar el espejo (el espejo sigue funcionando).",
+    "powerOffOnClose": "Apagar pantalla al cerrar",
+    "powerOffOnCloseDesc": "Apaga la pantalla del dispositivo cuando scrcpy termina.",
+    "recordFormat": {
+      "label": "Formato de grabación",
+      "desc": "Contenedor usado al grabar. MKV sobrevive a un cierre forzado; MP4 puede quedar sin índice.",
+      "mkv": "MKV (resistente a fallos)",
+      "mp4": "MP4 (máxima compatibilidad)"
+    },
+    "recordOrientation": {
+      "label": "Orientación de grabación",
+      "desc": "Rota el vídeo grabado en sentido horario. 0 mantiene la orientación del dispositivo.",
+      "0": "0° (predeterminado)",
+      "90": "90°",
+      "180": "180°",
+      "270": "270°"
+    },
+    "noWindow": "Sin ventana al grabar",
+    "noWindowDesc": "Graba sin abrir la ventana del espejo. Solo se aplica al grabar; se ignora en el espejo normal.",
+    "virtualDisplayTitle": "Pantalla virtual",
+    "newDisplay": {
+      "label": "Pantalla virtual",
+      "desc": "Crea una pantalla Android independiente en lugar de espejar la principal.",
+      "size": "Resolución y densidad",
+      "sizeDesc": "Vacío usa el tamaño y la densidad de la pantalla principal. Formato: 1920x1080 o 1920x1080/420.",
+      "needsVideo": "Requiere el flujo de vídeo activado: scrcpy rechaza una pantalla virtual con --no-video.",
+      "startApp": "Iniciar app (paquete)",
+      "startAppDesc": "Paquete que se abre al iniciar, con prefijo \"?\" opcional para buscar por nombre (p. ej. ?firefox)."
+    },
+    "cameraId": "ID de cámara",
+    "cameraIdDesc": "ID de cámara del dispositivo. Vacío deja que scrcpy elija la primera cámara.",
+    "displayId": "ID de pantalla",
+    "displayIdDesc": "ID de pantalla del dispositivo a espejar. Vacío usa la principal (0).",
+    "targetDevice": "Dispositivo de destino",
+    "noConnectedDevice": "No hay dispositivos conectados; conecta uno para leer sus cámaras y pantallas.",
+    "readFromDevice": "Leer del dispositivo",
+    "readDeviceListFailed": "No se pudo leer la lista; sigue escribiendo el valor manualmente."
   },
   "encoding": {
     "title": "Configuración de Codificación",
@@ -225,7 +298,19 @@
     "browse": "Examinar",
     "defaultPath": "{{path}} (predeterminado)",
     "save": "Guardar Configuración",
-    "saved": "Configuración guardada"
+    "saved": "Configuración guardada",
+    "logSection": "Registro",
+    "verbosity": {
+      "label": "Nivel de registro de scrcpy",
+      "desc": "Detalle de la salida del proceso scrcpy (visible en la página de registros).",
+      "verbose": "Detallado",
+      "debug": "Depuración",
+      "info": "Información (predeterminado)",
+      "warn": "Advertencia",
+      "error": "Error"
+    },
+    "printFps": "Imprimir FPS",
+    "printFpsDesc": "Registra la tasa de fotogramas actual en la salida de scrcpy."
   },
   "about": {
     "title": "Acerca de",

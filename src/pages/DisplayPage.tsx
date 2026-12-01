@@ -1,7 +1,9 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { electronAPI } from "../utils/electron";
-import { showSuccess } from "../utils/toast";
+import { showError, showSuccess } from "../utils/toast";
+import { useDeviceStore } from "../store/deviceStore";
+import { Loader } from "@/components/motion/loader";
 import {
   Video,
   Monitor,
@@ -18,6 +20,10 @@ import {
   Folder,
   Disc,
   Maximize,
+  Keyboard,
+  Mouse,
+  MonitorOff,
+  Power,
 } from "lucide-react";
 import { Button } from "@/components/motion/button/base";
 import { CopyButton } from "@/components/motion/copy-button";
@@ -60,6 +66,22 @@ interface DisplaySettings {
   cameraFps: number;
   windowBorderless: boolean;
   disableScreensaver: boolean;
+  keyboardMode?: "sdk" | "uhid" | "aoa";
+  mouseMode?: "sdk" | "uhid" | "aoa";
+  audioSource?: "output" | "playback" | "mic";
+  audioDup?: boolean;
+  turnScreenOff?: boolean;
+  powerOffOnClose?: boolean;
+  recordFormat?: "mp4" | "mkv";
+  recordOrientation?: 0 | 90 | 180 | 270;
+  newDisplay?: boolean;
+  newDisplaySize?: string;
+  startApp?: string;
+  noWindow?: boolean;
+  shortcutMod?: "" | "lctrl" | "rctrl" | "lalt" | "ralt" | "lsuper" | "rsuper";
+  verbosity?: "verbose" | "debug" | "info" | "warn" | "error";
+  printFps?: boolean;
+  displayId?: string;
 }
 
 interface EncodingSettings {
@@ -71,6 +93,9 @@ interface EncodingSettings {
   ignoreVideoEncoderConstraints?: boolean;
   hwdec?: string;
 }
+
+// scrcpy refuses --keyboard/--mouse=aoa on Windows (adb already owns the USB device).
+const IS_WINDOWS = typeof navigator !== "undefined" && navigator.userAgent.includes("Windows");
 
 export default function DisplayPage() {
   const { t } = useTranslation();
@@ -104,6 +129,22 @@ export default function DisplayPage() {
     cameraFps: 30,
     windowBorderless: false,
     disableScreensaver: false,
+    keyboardMode: "sdk",
+    mouseMode: "sdk",
+    audioSource: "output",
+    audioDup: false,
+    turnScreenOff: false,
+    powerOffOnClose: false,
+    recordFormat: "mkv",
+    recordOrientation: 0,
+    newDisplay: false,
+    newDisplaySize: "",
+    startApp: "",
+    noWindow: false,
+    shortcutMod: "",
+    verbosity: "info",
+    printFps: false,
+    displayId: "",
   });
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -115,6 +156,19 @@ export default function DisplayPage() {
   // Only one Select panel may be open at a time: panels sit absolutely inside
   // their field, so two open panels would paint over each other.
   const [openSelect, setOpenSelect] = useState<string | null>(null);
+  // Device used by the "read from device" buttons (camera / display id lists).
+  const [listDeviceId, setListDeviceId] = useState("");
+  const [cameraItems, setCameraItems] = useState<string[] | null>(null);
+  const [displayItems, setDisplayItems] = useState<string[] | null>(null);
+  const [listingTarget, setListingTarget] = useState<"camera" | "display" | null>(null);
+  const devices = useDeviceStore((s) => s.devices);
+  const readyDevices = useMemo(
+    () => devices.filter((device) => device.status === "device"),
+    [devices]
+  );
+  const activeDeviceId = readyDevices.some((device) => device.id === listDeviceId)
+    ? listDeviceId
+    : readyDevices[0]?.id ?? "";
 
   useEffect(() => {
     loadSettings();
@@ -125,18 +179,18 @@ export default function DisplayPage() {
   const loadSettings = async () => {
     const result = await electronAPI.loadSettings();
     if (result.display) {
-      const savedDisplay = result.display as any;
+      const savedDisplay: Partial<DisplaySettings> = { ...result.display };
       // Ensure custom values exist
       if (savedDisplay.customMaxSize === undefined) savedDisplay.customMaxSize = 1920;
       if (savedDisplay.customVideoBitrate === undefined) savedDisplay.customVideoBitrate = 10;
       if (savedDisplay.customFrameRate === undefined) savedDisplay.customFrameRate = 90;
       if (savedDisplay.buffer === undefined) savedDisplay.buffer = 0;
       if (savedDisplay.maxSizeMode === undefined) savedDisplay.maxSizeMode = 'preset';
-      setSettings((prev) => ({ ...prev, ...savedDisplay }));
+      setSettings((prev) => ({ ...prev, ...savedDisplay } as DisplaySettings));
       // Restore custom selection states based on whether current values are presets
-      setIsCustomMaxSize(!isPresetMaxSize(savedDisplay.maxSize));
-      setIsCustomBitrate(!isPresetBitrate(savedDisplay.videoBitrate));
-      setIsCustomFps(!isPresetFps(savedDisplay.frameRate));
+      setIsCustomMaxSize(!isPresetMaxSize(savedDisplay.maxSize ?? 0));
+      setIsCustomBitrate(!isPresetBitrate(savedDisplay.videoBitrate ?? 0));
+      setIsCustomFps(!isPresetFps(savedDisplay.frameRate ?? 0));
     }
     if (result.encoding) {
       setEncodingSettings((prev) => ({ ...prev, ...result.encoding }));
@@ -145,9 +199,15 @@ export default function DisplayPage() {
 
   const handleSave = async () => {
     setSaving(true);
+    // verbosity / printFps belong to the server page. Tabs are kept alive, so
+    // this page's copy of them is whatever was loaded at mount: leave them out
+    // and let the batch merge keep the stored values.
+    const displayToSave: Partial<DisplaySettings> = { ...settings };
+    delete displayToSave.verbosity;
+    delete displayToSave.printFps;
     // Batch save all settings in a single operation
     await electronAPI.saveSettings({
-      display: settings,
+      display: displayToSave,
       encoding: encodingSettings,
     });
     showSuccess(t("display.saved"));
@@ -175,13 +235,52 @@ export default function DisplayPage() {
     if (settings.stayAwake) parts.push("--stay-awake");
     if (settings.windowBorderless) parts.push("--window-borderless");
     if (settings.disableScreensaver) parts.push("--disable-screensaver");
+    if (settings.turnScreenOff) parts.push("-S");
+    if (settings.powerOffOnClose) parts.push("--power-off-on-close");
+    // scrcpy rejects these with a camera source and refuses new-display + display-id
+    // together, and "--new-display is incompatible with --no-video".
+    if (!settings.camera) {
+      if (settings.newDisplay && settings.enableVideo) {
+        const size = (settings.newDisplaySize ?? "").trim();
+        if (size === "") parts.push("--new-display");
+        else if (/^\d{1,5}[xX]\d{1,5}(\/\d{1,4})?$/.test(size)) {
+          parts.push(`--new-display=${size.toLowerCase()}`);
+        }
+      } else if (settings.displayId?.trim()) {
+        parts.push(`--display-id=${settings.displayId.trim()}`);
+      }
+    }
+    if (settings.startApp && /^\??[A-Za-z0-9_.]+$/.test(settings.startApp.trim())) {
+      parts.push(`--start-app=${settings.startApp.trim()}`);
+    }
+    if (settings.keyboardMode && settings.keyboardMode !== "sdk") {
+      parts.push(`--keyboard=${settings.keyboardMode}`);
+    }
+    if (settings.mouseMode && settings.mouseMode !== "sdk") {
+      parts.push(`--mouse=${settings.mouseMode}`);
+    }
+    if (settings.audioSource && settings.audioSource !== "output") {
+      parts.push(`--audio-source=${settings.audioSource}`);
+      if (settings.audioSource === "playback" && settings.audioDup && settings.enableAudio) {
+        parts.push("--audio-dup");
+      }
+    }
     if (settings.record) {
       parts.push("--record");
       parts.push(settings.recordPath || "recording.mp4");
+      parts.push(`--record-format=${settings.recordFormat ?? "mkv"}`);
+      if (
+        settings.recordOrientation === 90 ||
+        settings.recordOrientation === 180 ||
+        settings.recordOrientation === 270
+      ) {
+        parts.push(`--record-orientation=${settings.recordOrientation}`);
+      }
     }
     if (settings.recordTimeLimit > 0) {
       parts.push(`--time-limit=${settings.recordTimeLimit}`);
     }
+    if (settings.record && settings.noWindow) parts.push("--no-window");
     // No --record-audio: scrcpy 4.x/5.x have no such flag; audio follows the audio stream
     if (settings.camera) {
       parts.push("--video-source=camera");
@@ -205,6 +304,11 @@ export default function DisplayPage() {
     if (encodingSettings.audioEncoder) {
       parts.push(`--audio-encoder=${encodingSettings.audioEncoder}`);
     }
+    if (settings.verbosity && settings.verbosity !== "info") {
+      parts.push(`--verbosity=${settings.verbosity}`);
+    }
+    if (settings.printFps) parts.push("--print-fps");
+    if (settings.shortcutMod) parts.push(`--shortcut-mod=${settings.shortcutMod}`);
     return parts.join(" ");
   }, [settings, encodingSettings]);
 
@@ -276,6 +380,56 @@ export default function DisplayPage() {
       console.error("Failed to select folder:", error);
     }
   };
+
+  // Lists come from scrcpy --list-cameras / --list-displays; on failure the
+  // manual Input stays and the user keeps whatever they typed.
+  const readDeviceList = async (target: "camera" | "display") => {
+    if (!activeDeviceId) return;
+    setListingTarget(target);
+    try {
+      const result =
+        target === "camera"
+          ? await electronAPI.listCameras(activeDeviceId)
+          : await electronAPI.listDisplays(activeDeviceId);
+      if (result.success && result.items.length > 0) {
+        if (target === "camera") {
+          setCameraItems(result.items);
+          setSettings((prev) => ({
+            ...prev,
+            cameraId: prev.cameraId || result.items[0],
+          }));
+        } else {
+          setDisplayItems(result.items);
+          setSettings((prev) => ({
+            ...prev,
+            displayId: prev.displayId || result.items[0],
+          }));
+        }
+      } else {
+        showError(t("display.readDeviceListFailed"));
+      }
+    } catch (error) {
+      console.error("Failed to list device targets:", error);
+      showError(t("display.readDeviceListFailed"));
+    } finally {
+      setListingTarget(null);
+    }
+  };
+
+  // Keep a previously configured id selectable even if the device no longer lists it.
+  const cameraChoices = useMemo(() => {
+    if (!cameraItems) return null;
+    return settings.cameraId && !cameraItems.includes(settings.cameraId)
+      ? [settings.cameraId, ...cameraItems]
+      : cameraItems;
+  }, [cameraItems, settings.cameraId]);
+
+  const displayChoices = useMemo(() => {
+    if (!displayItems) return null;
+    return settings.displayId && !displayItems.includes(settings.displayId)
+      ? [settings.displayId, ...displayItems]
+      : displayItems;
+  }, [displayItems, settings.displayId]);
 
   // Helper functions for select values
   const getMaxSizeValue = () => {
@@ -352,6 +506,49 @@ export default function DisplayPage() {
               setSettings({ ...settings, enableAudio: checked })
             }
             ariaLabel={t("display.enableAudio")}
+          />
+        </label>
+
+        <div className="flex flex-col gap-2">
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Volume2 size={14} />
+            {t("display.audioSource.label")}
+          </label>
+          <Select
+            value={settings.audioSource ?? "output"}
+            onValueChange={(value) =>
+              setSettings({
+                ...settings,
+                audioSource: value as DisplaySettings["audioSource"],
+              })
+            }
+            open={openSelect === "audioSource"}
+            onOpenChange={(open) => setOpenSelect(open ? "audioSource" : null)}
+          >
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="output">{t("display.audioSource.output")}</SelectItem>
+              <SelectItem value="playback">{t("display.audioSource.playback")}</SelectItem>
+              <SelectItem value="mic">{t("display.audioSource.mic")}</SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">{t("display.audioSource.desc")}</p>
+        </div>
+
+        <label className="flex items-center justify-between gap-6">
+          <span className="flex flex-col gap-1">
+            <span className="text-sm font-medium">{t("display.audioDup")}</span>
+            <span className="text-xs text-muted-foreground">{t("display.audioDupDesc")}</span>
+          </span>
+          <Switch
+            checked={Boolean(settings.audioDup)}
+            onCheckedChange={(checked) =>
+              setSettings({ ...settings, audioDup: checked })
+            }
+            disabled={settings.audioSource !== "playback" || !settings.enableAudio}
+            ariaLabel={t("display.audioDup")}
           />
         </label>
 
@@ -501,6 +698,105 @@ export default function DisplayPage() {
 
       <section className="flex flex-col gap-6 rounded-2xl border border-border bg-card p-6">
         <h2 className="flex items-center gap-2 text-base font-medium">
+          <Keyboard size={18} className="text-primary" />
+          {t("display.inputSection")}
+        </h2>
+
+        <div className="flex flex-col gap-2">
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Keyboard size={14} />
+            {t("display.keyboardMode.label")}
+          </label>
+          <Select
+            value={settings.keyboardMode ?? "sdk"}
+            onValueChange={(value) =>
+              setSettings({
+                ...settings,
+                keyboardMode: value as DisplaySettings["keyboardMode"],
+              })
+            }
+            open={openSelect === "keyboardMode"}
+            onOpenChange={(open) => setOpenSelect(open ? "keyboardMode" : null)}
+          >
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="sdk">{t("display.keyboardMode.sdk")}</SelectItem>
+              <SelectItem value="uhid">{t("display.keyboardMode.uhid")}</SelectItem>
+              <SelectItem value="aoa" disabled={IS_WINDOWS}>
+                {t("display.keyboardMode.aoa")}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">{t("display.keyboardMode.desc")}</p>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Mouse size={14} />
+            {t("display.mouseMode.label")}
+          </label>
+          <Select
+            value={settings.mouseMode ?? "sdk"}
+            onValueChange={(value) =>
+              setSettings({
+                ...settings,
+                mouseMode: value as DisplaySettings["mouseMode"],
+              })
+            }
+            open={openSelect === "mouseMode"}
+            onOpenChange={(open) => setOpenSelect(open ? "mouseMode" : null)}
+          >
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="sdk">{t("display.mouseMode.sdk")}</SelectItem>
+              <SelectItem value="uhid">{t("display.mouseMode.uhid")}</SelectItem>
+              <SelectItem value="aoa" disabled={IS_WINDOWS}>
+                {t("display.mouseMode.aoa")}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">{t("display.mouseMode.desc")}</p>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Settings2 size={14} />
+            {t("display.shortcutMod.label")}
+          </label>
+          <Select
+            value={settings.shortcutMod ?? ""}
+            onValueChange={(value) =>
+              setSettings({
+                ...settings,
+                shortcutMod: value as DisplaySettings["shortcutMod"],
+              })
+            }
+            open={openSelect === "shortcutMod"}
+            onOpenChange={(open) => setOpenSelect(open ? "shortcutMod" : null)}
+          >
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="">{t("display.shortcutMod.none")}</SelectItem>
+              <SelectItem value="lctrl">{t("display.shortcutMod.lctrl")}</SelectItem>
+              <SelectItem value="rctrl">{t("display.shortcutMod.rctrl")}</SelectItem>
+              <SelectItem value="lalt">{t("display.shortcutMod.lalt")}</SelectItem>
+              <SelectItem value="ralt">{t("display.shortcutMod.ralt")}</SelectItem>
+              <SelectItem value="lsuper">{t("display.shortcutMod.lsuper")}</SelectItem>
+              <SelectItem value="rsuper">{t("display.shortcutMod.rsuper")}</SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">{t("display.shortcutMod.desc")}</p>
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-6 rounded-2xl border border-border bg-card p-6">
+        <h2 className="flex items-center gap-2 text-base font-medium">
           <Monitor size={18} className="text-primary" />
           {t("display.windowBehavior")}
         </h2>
@@ -555,6 +851,40 @@ export default function DisplayPage() {
             ariaLabel={t("display.stayAwake")}
           />
         </label>
+
+        <label className="flex items-center justify-between gap-6">
+          <span className="flex flex-col gap-1">
+            <span className="flex items-center gap-2 text-sm font-medium">
+              <MonitorOff size={16} className="text-muted-foreground" />
+              {t("display.turnScreenOff")}
+            </span>
+            <span className="text-xs text-muted-foreground">{t("display.turnScreenOffDesc")}</span>
+          </span>
+          <Switch
+            checked={Boolean(settings.turnScreenOff)}
+            onCheckedChange={(checked) =>
+              setSettings({ ...settings, turnScreenOff: checked })
+            }
+            ariaLabel={t("display.turnScreenOff")}
+          />
+        </label>
+
+        <label className="flex items-center justify-between gap-6">
+          <span className="flex flex-col gap-1">
+            <span className="flex items-center gap-2 text-sm font-medium">
+              <Power size={16} className="text-muted-foreground" />
+              {t("display.powerOffOnClose")}
+            </span>
+            <span className="text-xs text-muted-foreground">{t("display.powerOffOnCloseDesc")}</span>
+          </span>
+          <Switch
+            checked={Boolean(settings.powerOffOnClose)}
+            onCheckedChange={(checked) =>
+              setSettings({ ...settings, powerOffOnClose: checked })
+            }
+            ariaLabel={t("display.powerOffOnClose")}
+          />
+        </label>
       </section>
 
       <section className="flex flex-col gap-6 rounded-2xl border border-border bg-card p-6">
@@ -577,6 +907,76 @@ export default function DisplayPage() {
               setSettings({ ...settings, record: checked })
             }
             ariaLabel={t("display.record")}
+          />
+        </label>
+
+        <div className="flex flex-col gap-2">
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Disc size={14} />
+            {t("display.recordFormat.label")}
+          </label>
+          <Select
+            value={settings.recordFormat ?? "mkv"}
+            onValueChange={(value) =>
+              setSettings({
+                ...settings,
+                recordFormat: value as DisplaySettings["recordFormat"],
+              })
+            }
+            open={openSelect === "recordFormat"}
+            onOpenChange={(open) => setOpenSelect(open ? "recordFormat" : null)}
+          >
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="mkv">{t("display.recordFormat.mkv")}</SelectItem>
+              <SelectItem value="mp4">{t("display.recordFormat.mp4")}</SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">{t("display.recordFormat.desc")}</p>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Maximize2 size={14} />
+            {t("display.recordOrientation.label")}
+          </label>
+          <Select
+            value={String(settings.recordOrientation ?? 0)}
+            onValueChange={(value) =>
+              setSettings({
+                ...settings,
+                recordOrientation: Number(value) as DisplaySettings["recordOrientation"],
+              })
+            }
+            open={openSelect === "recordOrientation"}
+            onOpenChange={(open) => setOpenSelect(open ? "recordOrientation" : null)}
+          >
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="0">{t("display.recordOrientation.0")}</SelectItem>
+              <SelectItem value="90">{t("display.recordOrientation.90")}</SelectItem>
+              <SelectItem value="180">{t("display.recordOrientation.180")}</SelectItem>
+              <SelectItem value="270">{t("display.recordOrientation.270")}</SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">{t("display.recordOrientation.desc")}</p>
+        </div>
+
+        <label className="flex items-center justify-between gap-6">
+          <span className="flex flex-col gap-1">
+            <span className="text-sm font-medium">{t("display.noWindow")}</span>
+            <span className="text-xs text-muted-foreground">{t("display.noWindowDesc")}</span>
+          </span>
+          <Switch
+            checked={Boolean(settings.noWindow)}
+            onCheckedChange={(checked) =>
+              setSettings({ ...settings, noWindow: checked })
+            }
+            ariaLabel={t("display.noWindow")}
           />
         </label>
 
@@ -652,6 +1052,130 @@ export default function DisplayPage() {
 
       <section className="flex flex-col gap-6 rounded-2xl border border-border bg-card p-6">
         <h2 className="flex items-center gap-2 text-base font-medium">
+          <Monitor size={18} className="text-primary" />
+          {t("display.virtualDisplayTitle")}
+        </h2>
+
+        <label className="flex items-center justify-between gap-6">
+          <span className="flex flex-col gap-1">
+            <span className="text-sm font-medium">{t("display.newDisplay.label")}</span>
+            <span className="text-xs text-muted-foreground">{t("display.newDisplay.desc")}</span>
+            {!settings.enableVideo ? (
+              <span className="text-xs text-warning">{t("display.newDisplay.needsVideo")}</span>
+            ) : null}
+          </span>
+          <Switch
+            checked={Boolean(settings.newDisplay)}
+            disabled={!settings.enableVideo}
+            onCheckedChange={(checked) =>
+              setSettings({ ...settings, newDisplay: checked })
+            }
+            ariaLabel={t("display.newDisplay.label")}
+          />
+        </label>
+
+        <div className="flex flex-col gap-2">
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Monitor size={14} />
+            {t("display.newDisplay.size")}
+          </label>
+          <Input
+            placeholder="1920x1080/420"
+            aria-label={t("display.newDisplay.size")}
+            value={settings.newDisplaySize ?? ""}
+            disabled={!settings.newDisplay}
+            error={
+              Boolean(settings.newDisplay) &&
+              Boolean((settings.newDisplaySize ?? "").trim()) &&
+              !/^\d{1,5}[xX]\d{1,5}(\/\d{1,4})?$/.test(
+                (settings.newDisplaySize ?? "").trim()
+              )
+            }
+            onChange={(value) => setSettings({ ...settings, newDisplaySize: value })}
+          />
+          <p className="text-xs text-muted-foreground">{t("display.newDisplay.sizeDesc")}</p>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Layout size={14} />
+            {t("display.newDisplay.startApp")}
+          </label>
+          <Input
+            placeholder="org.mozilla.firefox"
+            aria-label={t("display.newDisplay.startApp")}
+            value={settings.startApp ?? ""}
+            error={
+              Boolean((settings.startApp ?? "").trim()) &&
+              !/^\??[A-Za-z0-9_.]+$/.test((settings.startApp ?? "").trim())
+            }
+            onChange={(value) => setSettings({ ...settings, startApp: value })}
+          />
+          <p className="text-xs text-muted-foreground">{t("display.newDisplay.startAppDesc")}</p>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Monitor size={14} />
+            {t("display.displayId")}
+          </label>
+          <div className="flex items-center gap-2">
+            {displayChoices ? (
+              <Select
+                value={settings.displayId ?? ""}
+                onValueChange={(value) =>
+                  setSettings({ ...settings, displayId: value })
+                }
+                open={openSelect === "displayId"}
+                onOpenChange={(open) => setOpenSelect(open ? "displayId" : null)}
+                disabled={Boolean(settings.newDisplay)}
+                className="flex-1"
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {displayChoices.map((item) => (
+                    <SelectItem key={item} value={item}>
+                      {item}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <Input
+                className="flex-1"
+                placeholder="0"
+                aria-label={t("display.displayId")}
+                value={settings.displayId ?? ""}
+                disabled={Boolean(settings.newDisplay)}
+                onChange={(value) => setSettings({ ...settings, displayId: value })}
+              />
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={
+                !activeDeviceId ||
+                listingTarget === "display" ||
+                Boolean(settings.newDisplay)
+              }
+              onClick={() => readDeviceList("display")}
+            >
+              {listingTarget === "display" ? (
+                <Loader size={14} />
+              ) : (
+                <Monitor size={14} />
+              )}
+              {t("display.readFromDevice")}
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">{t("display.displayIdDesc")}</p>
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-6 rounded-2xl border border-border bg-card p-6">
+        <h2 className="flex items-center gap-2 text-base font-medium">
           <Maximize size={18} className="text-primary" />
           {t("display.windowTitle")}
         </h2>
@@ -697,6 +1221,34 @@ export default function DisplayPage() {
           {t("display.cameraTitle")}
         </h2>
 
+        <div className="flex flex-col gap-2">
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Camera size={14} />
+            {t("display.targetDevice")}
+          </label>
+          {readyDevices.length > 0 ? (
+            <Select
+              value={activeDeviceId}
+              onValueChange={setListDeviceId}
+              open={openSelect === "targetDevice"}
+              onOpenChange={(open) => setOpenSelect(open ? "targetDevice" : null)}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {readyDevices.map((device) => (
+                  <SelectItem key={device.id} value={device.id}>
+                    {device.name} ({device.id})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : (
+            <p className="text-xs text-muted-foreground">{t("display.noConnectedDevice")}</p>
+          )}
+        </div>
+
         <label className="flex items-center justify-between gap-6">
           <span className="flex flex-col gap-1">
             <span className="flex items-center gap-2 text-sm font-medium">
@@ -713,6 +1265,59 @@ export default function DisplayPage() {
             ariaLabel={t("display.camera")}
           />
         </label>
+
+        <div className="flex flex-col gap-2">
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Camera size={14} />
+            {t("display.cameraId")}
+          </label>
+          <div className="flex items-center gap-2">
+            {cameraChoices ? (
+              <Select
+                value={settings.cameraId}
+                onValueChange={(value) =>
+                  setSettings({ ...settings, cameraId: value })
+                }
+                open={openSelect === "cameraId"}
+                onOpenChange={(open) => setOpenSelect(open ? "cameraId" : null)}
+                className="flex-1"
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {cameraChoices.map((item) => (
+                    <SelectItem key={item} value={item}>
+                      {item}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <Input
+                className="flex-1"
+                placeholder="0"
+                aria-label={t("display.cameraId")}
+                value={settings.cameraId}
+                onChange={(value) => setSettings({ ...settings, cameraId: value })}
+              />
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!activeDeviceId || listingTarget === "camera"}
+              onClick={() => readDeviceList("camera")}
+            >
+              {listingTarget === "camera" ? (
+                <Loader size={14} />
+              ) : (
+                <Camera size={14} />
+              )}
+              {t("display.readFromDevice")}
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">{t("display.cameraIdDesc")}</p>
+        </div>
 
         <div className="flex flex-col gap-2">
           <label className="text-sm text-muted-foreground">{t("display.cameraSize")}</label>

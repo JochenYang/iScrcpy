@@ -50,6 +50,22 @@ export interface DisplaySettings {
   cameraFps: number;
   windowBorderless: boolean;
   disableScreensaver: boolean;
+  keyboardMode?: "sdk" | "uhid" | "aoa";
+  mouseMode?: "sdk" | "uhid" | "aoa";
+  audioSource?: "output" | "playback" | "mic";
+  audioDup?: boolean;
+  turnScreenOff?: boolean;
+  powerOffOnClose?: boolean;
+  recordFormat?: "mp4" | "mkv";
+  recordOrientation?: 0 | 90 | 180 | 270;
+  newDisplay?: boolean;
+  newDisplaySize?: string;
+  startApp?: string;
+  noWindow?: boolean;
+  shortcutMod?: "" | "lctrl" | "rctrl" | "lalt" | "ralt" | "lsuper" | "rsuper";
+  verbosity?: "verbose" | "debug" | "info" | "warn" | "error";
+  printFps?: boolean;
+  displayId?: string;
 }
 
 // Encoding settings
@@ -129,6 +145,14 @@ export interface FileListResult {
   success: boolean;
   files?: FileEntry[];
   currentPath?: string;
+  error?: string;
+}
+
+// Camera / display targets reported by scrcpy --list-cameras / --list-displays
+export interface DeviceTargetListResult {
+  success: boolean;
+  raw: string;
+  items: string[];
   error?: string;
 }
 
@@ -225,6 +249,10 @@ export interface ElectronAPI {
     }>;
     error?: string;
   }>;
+
+  // Device cameras / displays (scrcpy --list-cameras / --list-displays)
+  listCameras: (deviceId: string) => Promise<DeviceTargetListResult>;
+  listDisplays: (deviceId: string) => Promise<DeviceTargetListResult>;
 
   // Window controls
   windowMinimize: () => void;

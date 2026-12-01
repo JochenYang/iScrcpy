@@ -60,7 +60,7 @@ adb server ──"devices -l" (10 s poll, in-flight merged)──▶ loadDevices
 
 | Domain | `invoke` channels | Events main → renderer |
 |---|---|---|
-| Devices | `adb-devices`, `connect-wifi`, `enable-tcpip`, `connect-device`, `disconnect-device`, `get-device-history`, `remove-device-history`, `clear-device-history`, `update-device-auto-connect` | `device-change` |
+| Devices | `adb-devices`, `connect-wifi`, `enable-tcpip`, `connect-device`, `disconnect-device`, `get-device-history`, `remove-device-history`, `clear-device-history`, `update-device-auto-connect`, `list-cameras`, `list-displays` | `device-change` |
 | Mirror / record / camera | `start-recording`, `stop-recording`, `toggle-audio`, `toggle-camera`, `start-camera`, `stop-camera`, `get-encoders` | `scrcpy-started`, `scrcpy-exit`, `camera-exit` |
 | Files | `list-device-files`, `download-device-file`, `upload-file-to-device`, `delete-device-file`, `create-device-folder`, `install-apk` | — |
 | Settings / paths | `load-settings`, `save-settings`, `get/set-scrcpy-path`, `get/set-adb-path`, `select-file`, `select-folder`, `open-folder`, `open-logs-folder`, `open-external` | — |

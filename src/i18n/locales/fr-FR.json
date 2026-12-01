@@ -171,7 +171,80 @@
     "copied": "Copié",
     "browse": "Parcourir",
     "save": "Enregistrer les Paramètres",
-    "saved": "Paramètres enregistrés"
+    "saved": "Paramètres enregistrés",
+    "inputSection": "Entrée",
+    "keyboardMode": {
+      "label": "Mode clavier",
+      "desc": "Comment les événements clavier atteignent l'appareil. UHID et AOA simulent un clavier physique ; configurez d'abord la disposition sur l'appareil.",
+      "sdk": "SDK (par défaut)",
+      "uhid": "UHID (HID virtuel)",
+      "aoa": "AOA (USB uniquement)"
+    },
+    "mouseMode": {
+      "label": "Mode souris",
+      "desc": "Comment la souris atteint l'appareil. UHID et AOA simulent une souris physique ; AOA ne fonctionne qu'en USB.",
+      "sdk": "SDK (par défaut)",
+      "uhid": "UHID (HID virtuel)",
+      "aoa": "AOA (USB uniquement)"
+    },
+    "shortcutMod": {
+      "label": "Modificateur de raccourcis",
+      "desc": "Touches de modification des raccourcis scrcpy. Par défaut : Alt gauche + Super gauche.",
+      "none": "Par défaut (Alt + Super)",
+      "lctrl": "Ctrl gauche",
+      "rctrl": "Ctrl droit",
+      "lalt": "Alt gauche",
+      "ralt": "Alt droit",
+      "lsuper": "Super gauche",
+      "rsuper": "Super droit"
+    },
+    "audioSource": {
+      "label": "Source audio",
+      "desc": "Sortie : transfère tout l'audio et coupe la lecture sur l'appareil. Lecture : capture l'audio des applis et le laisse jouer. Micro : capture le micro de l'appareil.",
+      "output": "Sortie (par défaut)",
+      "playback": "Lecture",
+      "mic": "Microphone"
+    },
+    "audioDup": "Continuer la lecture sur l'appareil",
+    "audioDupDesc": "Disponible uniquement avec la source Lecture : joue sur l'appareil tout en transférant.",
+    "turnScreenOff": "Éteindre l'écran au miroir",
+    "turnScreenOffDesc": "Éteint l'écran de l'appareil dès le début du miroir (le miroir continue).",
+    "powerOffOnClose": "Éteindre l'écran à la fermeture",
+    "powerOffOnCloseDesc": "Éteint l'écran de l'appareil lorsque scrcpy se termine.",
+    "recordFormat": {
+      "label": "Format d'enregistrement",
+      "desc": "Conteneur utilisé pour l'enregistrement. MKV survit à un arrêt forcé ; MP4 peut rester sans index.",
+      "mkv": "MKV (robuste)",
+      "mp4": "MP4 (compatibilité maximale)"
+    },
+    "recordOrientation": {
+      "label": "Orientation d'enregistrement",
+      "desc": "Fait pivoter la vidéo dans le sens horaire. 0 conserve l'orientation de l'appareil.",
+      "0": "0° (par défaut)",
+      "90": "90°",
+      "180": "180°",
+      "270": "270°"
+    },
+    "noWindow": "Sans fenêtre pendant l'enregistrement",
+    "noWindowDesc": "Enregistre sans ouvrir la fenêtre de miroir. Appliqué uniquement pendant l'enregistrement ; ignoré en miroir normal.",
+    "virtualDisplayTitle": "Écran virtuel",
+    "newDisplay": {
+      "label": "Écran virtuel",
+      "desc": "Crée un écran Android distinct au lieu de miroiter l'écran principal.",
+      "size": "Résolution et densité",
+      "sizeDesc": "Vide utilise la taille et la densité de l'écran principal. Format : 1920x1080 ou 1920x1080/420.",
+      "needsVideo": "Nécessite le flux vidéo activé : scrcpy refuse un affichage virtuel avec --no-video.",
+      "startApp": "Lancer l'appli (paquet)",
+      "startAppDesc": "Paquet ouvert au démarrage, préfixe \"?\" facultatif pour chercher par nom (ex. ?firefox)."
+    },
+    "cameraId": "ID caméra",
+    "cameraIdDesc": "ID de caméra indiqué par l'appareil. Vide laisse scrcpy choisir la première caméra.",
+    "displayId": "ID d'écran",
+    "displayIdDesc": "ID de l'écran de l'appareil à miroiter. Vide utilise l'écran principal (0).",
+    "targetDevice": "Appareil cible",
+    "noConnectedDevice": "Aucun appareil connecté ; connectez-en un pour lire ses caméras et écrans.",
+    "readFromDevice": "Lire depuis l'appareil",
+    "readDeviceListFailed": "Impossible de lire la liste ; la saisie manuelle reste disponible."
   },
   "encoding": {
     "title": "Paramètres d'Encodage",
@@ -225,7 +298,19 @@
     "browse": "Parcourir",
     "defaultPath": "{{path}} (par défaut)",
     "save": "Enregistrer les Paramètres",
-    "saved": "Paramètres enregistrés"
+    "saved": "Paramètres enregistrés",
+    "logSection": "Journal",
+    "verbosity": {
+      "label": "Niveau de journal scrcpy",
+      "desc": "Niveau de détail de la sortie du processus scrcpy (visible dans la page journaux).",
+      "verbose": "Détaillé",
+      "debug": "Débogage",
+      "info": "Info (par défaut)",
+      "warn": "Avertissement",
+      "error": "Erreur"
+    },
+    "printFps": "Afficher les FPS",
+    "printFpsDesc": "Écrit la fréquence d'images actuelle dans la sortie scrcpy."
   },
   "about": {
     "title": "À propos",

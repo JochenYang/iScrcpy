@@ -171,7 +171,80 @@
     "copied": "Kopyalandı",
     "browse": "Gözat",
     "save": "Ayarları Kaydet",
-    "saved": "Ayarlar kaydedildi"
+    "saved": "Ayarlar kaydedildi",
+    "inputSection": "Giriş",
+    "keyboardMode": {
+      "label": "Klavye Modu",
+      "desc": "Klavye olaylarının cihaza nasıl gönderileceği. UHID / AOA fiziksel klavyeyi taklit eder; cihazda klavye düzenini ayarlamanız gerekir.",
+      "sdk": "SDK (varsayılan)",
+      "uhid": "UHID (sanal HID)",
+      "aoa": "AOA (yalnızca USB)"
+    },
+    "mouseMode": {
+      "label": "Fare Modu",
+      "desc": "Fare girişinin cihaza nasıl gönderileceği. UHID / AOA fiziksel fareyi taklit eder; AOA yalnızca USB üzerinden çalışır.",
+      "sdk": "SDK (varsayılan)",
+      "uhid": "UHID (sanal HID)",
+      "aoa": "AOA (yalnızca USB)"
+    },
+    "shortcutMod": {
+      "label": "Kısayol Değiştiricisi",
+      "desc": "scrcpy kısayollarının değiştirici tuşları. Varsayılan: Sol Alt + Sol Super.",
+      "none": "Varsayılan (Alt + Super)",
+      "lctrl": "Sol Ctrl",
+      "rctrl": "Sağ Ctrl",
+      "lalt": "Sol Alt",
+      "ralt": "Sağ Alt",
+      "lsuper": "Sol Super",
+      "rsuper": "Sağ Super"
+    },
+    "audioSource": {
+      "label": "Ses Kaynağı",
+      "desc": "Çıkış: tüm sesi iletir ve cihazda oynatmayı kapatır. Oynatma: uygulama sesini yakalar ve cihazda çalmaya devam eder. Mikrofon: cihaz mikrofonunu yakalar.",
+      "output": "Çıkış (varsayılan)",
+      "playback": "Oynatma",
+      "mic": "Mikrofon"
+    },
+    "audioDup": "Cihazda Oynatmaya Devam Et",
+    "audioDupDesc": "Yalnızca Oynatma kaynağında kullanılabilir: sesi iletirken cihazda da çalar.",
+    "turnScreenOff": "Ekranı Kapatarak Yansıt",
+    "turnScreenOffDesc": "Yansıtma başlarken cihaz ekranını kapatır (yansıtma sürer).",
+    "powerOffOnClose": "Kapanışta Ekranı Kapat",
+    "powerOffOnCloseDesc": "scrcpy kapanırken cihaz ekranını kapatır.",
+    "recordFormat": {
+      "label": "Kayıt Biçimi",
+      "desc": "Kayıtta kullanılan kapsayıcı. MKV zorla kapatmada oynatılabilir; MP4 dizinsiz kalabilir.",
+      "mkv": "MKV (çökmeye dayanıklı)",
+      "mp4": "MP4 (en geniş uyumluluk)"
+    },
+    "recordOrientation": {
+      "label": "Kayıt Yönü",
+      "desc": "Kaydı saat yönünde döndürür. 0 cihaz yönünü korur.",
+      "0": "0° (varsayılan)",
+      "90": "90°",
+      "180": "180°",
+      "270": "270°"
+    },
+    "noWindow": "Kayıtta Pencere Açma",
+    "noWindowDesc": "Yansıtma penceresi açmadan kaydeder. Yalnızca kayıt sırasında uygulanır; normal yansıtmada yok sayılır.",
+    "virtualDisplayTitle": "Sanal Ekran",
+    "newDisplay": {
+      "label": "Sanal Ekran",
+      "desc": "Ana ekranı yansıtmak yerine ayrı bir Android ekranı oluşturur.",
+      "size": "Çözünürlük ve Yoğunluk",
+      "sizeDesc": "Boş bırakılırsa ana ekranın boyutu ve yoğunluğu kullanılır. Biçim: 1920x1080 veya 1920x1080/420.",
+      "needsVideo": "Önce video akışı açılmalı; scrcpy sanal ekranı --no-video ile reddeder.",
+      "startApp": "Uygulama Başlat (paket)",
+      "startAppDesc": "Başlangıçta açılacak paket; uygulama adına göre seçmek için \"?\" öneki kullanın (ör. ?firefox)."
+    },
+    "cameraId": "Kamera Kimliği",
+    "cameraIdDesc": "Cihazın bildirdiği kamera kimliği. Boş bırakılırsa scrcpy ilk kamerayı seçer.",
+    "displayId": "Ekran Kimliği",
+    "displayIdDesc": "Yansıtılacak cihaz ekranı kimliği. Boş bırakılırsa ana ekran (0).",
+    "targetDevice": "Hedef Cihaz",
+    "noConnectedDevice": "Bağlı cihaz yok; kamera ve ekranları okumak için cihaz bağlayın.",
+    "readFromDevice": "Cihazdan Oku",
+    "readDeviceListFailed": "Cihaz listesi okunamadı; değeri elle girmeye devam edin."
   },
   "encoding": {
     "title": "Kodlama Ayarları",
@@ -225,7 +298,19 @@
     "browse": "Gözat",
     "defaultPath": "{{path}} (varsayılan)",
     "save": "Ayarları Kaydet",
-    "saved": "Ayarlar kaydedildi"
+    "saved": "Ayarlar kaydedildi",
+    "logSection": "Günlük",
+    "verbosity": {
+      "label": "scrcpy Günlük Düzeyi",
+      "desc": "scrcpy süreç çıktısının ayrıntı düzeyi (günlük sayfasında görünür).",
+      "verbose": "Ayrıntılı",
+      "debug": "Hata ayıklama",
+      "info": "Bilgi (varsayılan)",
+      "warn": "Uyarı",
+      "error": "Hata"
+    },
+    "printFps": "FPS Yazdır",
+    "printFpsDesc": "Geçerli kare hızını scrcpy çıktısına yazar."
   },
   "about": {
     "title": "Hakkında",

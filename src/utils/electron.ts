@@ -87,6 +87,10 @@ export const electronAPI: ElectronAPI = {
   // Encoder management
   getEncoders: (deviceId: string, codec: string) => window.electronAPI.getEncoders(deviceId, codec),
 
+  // Device cameras / displays
+  listCameras: (deviceId: string) => window.electronAPI.listCameras(deviceId),
+  listDisplays: (deviceId: string) => window.electronAPI.listDisplays(deviceId),
+
   // Window controls
   windowMinimize: () => window.electronAPI.windowMinimize(),
   windowMaximize: () => window.electronAPI.windowMaximize(),
