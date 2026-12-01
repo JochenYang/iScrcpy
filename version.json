@@ -1,23 +1,23 @@
 {
-  "version": "1.4.4",
+  "version": "1.4.5",
   "releaseNotes": {
-    "en-US": "### Fixed\n\n- Light-theme users saw a dark frame for ~100 ms at every launch before the app turned light: the page was painted before the inline theme script ran. The script now runs first, so the first frame is already in the saved theme",
-    "zh-CN": "### 修复\n\n- 浅色主题用户每次启动会先看到约 100 ms 的深色画面再变浅色：页面在内联主题脚本执行前就被绘制了。现在脚本先执行，首帧即为保存的主题色",
-    "ja-JP": "### 修正\n\n- ライトテーマのユーザーに起動直後約 100 ms の暗いフレームが表示されていた問題を修正。テーマスクリプトを先に実行し、最初のフレームから保存済みのテーマで描画します",
-    "ko-KR": "### 수정\n\n- 라이트 테마 사용자가 시작 시 약 100 ms 동안 어두운 화면을 봤던 문제 수정. 테마 스크립트를 먼저 실행해 첫 프레임부터 저장된 테마로 그립니다",
-    "es-ES": "### Corregido\n\n- Los usuarios del tema claro veían un fotograma oscuro de ~100 ms al iniciar; el script de tema ahora se ejecuta primero y el primer fotograma ya usa el tema guardado",
-    "fr-FR": "### Corrigé\n\n- Les utilisateurs du thème clair voyaient une image sombre de ~100 ms au lancement ; le script de thème s'exécute désormais en premier et la première image utilise le thème enregistré",
-    "tr-TR": "### Düzeltildi\n\n- Açık tema kullanıcıları başlangıçta ~100 ms koyu bir kare görüyordu; tema betiği artık önce çalışıyor ve ilk kare kayıtlı temayla çiziliyor"
+    "en-US": "### Changed\n\n- The startup splash shows a slogan under the wordmark in your system language\n- Release notes in the update dialog are rendered as formatted text instead of raw markdown\n\n### Fixed\n\n- Light-theme installs showed a dark frame for a moment at every launch: a CSP hash mismatch silently blocked the theme script in the packaged build. The first frame is now always in the saved theme",
+    "zh-CN": "### 变更\n\n- 启动动画在 wordmark 下方新增跟随系统语言的 slogan\n- 更新弹窗中的更新说明改为格式化文本显示，不再是 markdown 原文\n\n### 修复\n\n- 浅色主题安装版每次启动会闪一下深色画面：CSP 哈希不匹配导致打包版中的主题脚本被静默拦截。现在首帧始终为保存的主题色",
+    "ja-JP": "### 変更\n\n- 起動スプラッシュのワードマーク下に、システム言語のスローガンを表示\n- 更新ダイアログのリリースノートをマークダウンではなく整形されたテキストで表示\n\n### 修正\n\n- ライトテーマのインストール版で起動直後に暗いフレームが一瞬表示されていた問題を修正。CSP ハッシュの不一致によりテーマスクリプトがパッケージ版で黙ってブロックされていました。最初のフレームから保存済みテーマで表示します",
+    "ko-KR": "### 변경\n\n- 시작 스플래시의 워드마크 아래에 시스템 언어의 슬로건 표시\n- 업데이트 대화상자의 릴리스 노트를 마크다운 원문 대신 서식 있는 텍스트로 표시\n\n### 수정\n\n- 라이트 테마 설치版에서 시작 시 어두운 프레임이 잠깐 보이던 문제 수정. CSP 해시 불일치로 패키지 버전의 테마 스크립트가 조용히 차단되었습니다. 이제 첫 프레임부터 저장된 테마로 표시됩니다",
+    "es-ES": "### Cambios\n\n- La pantalla de inicio muestra un eslogan bajo el nombre de la app en el idioma del sistema\n- Las notas de versión del diálogo de actualización se muestran como texto con formato en lugar de markdown sin procesar\n\n### Corregido\n\n- Las instalaciones con tema claro mostraban un fotograma oscuro al iniciar: una discrepancia del hash CSP bloqueaba en silencio el script de tema en la versión empaquetada. Ahora el primer fotograma usa siempre el tema guardado",
+    "fr-FR": "### Changements\n\n- L'écran de démarrage affiche un slogan sous le nom de l'application, dans la langue du système\n- Les notes de version de la boîte de mise à jour s'affichent en texte formaté et non plus en markdown brut\n\n### Corrigé\n\n- Les installations en thème clair affichaient une image sombre au lancement : une différence de hachage CSP bloquait silencieusement le script de thème dans la version empaquetée. La première image utilise désormais toujours le thème enregistré",
+    "tr-TR": "### Değişiklikler\n\n- Açılış ekranında uygulama adının altında sistem dilinde bir slogan gösteriliyor\n- Güncelleme iletişim kutusundaki sürüm notları ham markdown yerine biçimlendirilmiş metin olarak gösteriliyor\n\n### Düzeltildi\n\n- Açık tema kurulumlarında her açılışta bir anlık koyu kare görünüyordu: CSP karması uyuşmazlığı tema betiğini paketlenmiş sürümde sessizce engelliyordu. İlk kare artık her zaman kayıtlı temayla çiziliyor"
   },
   "downloadUrl": {
-    "windows": "https://github.com/JochenYang/iScrcpy/releases/download/v1.4.4/iScrcpy-1.4.4-win-x64.exe",
-    "mac": "https://github.com/JochenYang/iScrcpy/releases/download/v1.4.4/iScrcpy-1.4.4-mac-x64.dmg",
-    "linux": "https://github.com/JochenYang/iScrcpy/releases/download/v1.4.4/iScrcpy-1.4.4-linux-x86_64.AppImage"
+    "windows": "https://github.com/JochenYang/iScrcpy/releases/download/v1.4.5/iScrcpy-1.4.5-win-x64.exe",
+    "mac": "https://github.com/JochenYang/iScrcpy/releases/download/v1.4.5/iScrcpy-1.4.5-mac-x64.dmg",
+    "linux": "https://github.com/JochenYang/iScrcpy/releases/download/v1.4.5/iScrcpy-1.4.5-linux-x86_64.AppImage"
   },
-  "publishedAt": "2026-12-01T11:13:41.910Z",
+  "publishedAt": "2026-12-01T13:08:09.798Z",
   "sha256": {
-    "windows": "e71a78bb31a7837a5eef8f1ea3ac42eb2cfae77ac23519f8803cb81a190946af",
-    "mac": "32f9dda38c698c4a361188a783a66f85311adfa8d9042b8f5536689e6c3d096c",
-    "linux": "f47f7262bd46b174888f78cc920109c88b1c77ab807998b8b18d5407058907b8"
+    "windows": "5c275ca7ba7192cb2d93c678d3526198fec932ef2351d276aec3892be5f539b2",
+    "mac": "fe8ef222c79c8e887f6bb5e45ab9b7c8a26b0c36b55f853741272b3a15f22a3d",
+    "linux": "b0fcfe25c538b8f1392ee403729ee02ab92156a8ebe013beb83b19761b871997"
   }
 }
