@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The update dialog renders release notes as formatted text (section headings, bullet lists, inline code and bold) instead of raw markdown; the GitHub Release body keeps the same markdown
+
 ## [1.4.4] - 2026-12-01
 
 ### Fixed

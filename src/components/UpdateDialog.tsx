@@ -5,6 +5,7 @@ import { Button } from "@/components/motion/button/base";
 import { DownloadButton } from "@/components/motion/download-button";
 import { MorphingModal } from "@/components/motion/morphing-modal";
 import { StatusIcon } from "@/components/motion/status-icon";
+import { ReleaseNotes } from "@/components/ReleaseNotes";
 import { useSoundSettings } from "@/lib/sound";
 import { electronAPI } from "../utils/electron";
 
@@ -207,9 +208,7 @@ export default function UpdateDialog({ onClose }: UpdateDialogProps) {
             {updateInfo.releaseNotes ? (
               <>
                 <hr className="my-4 border-border" />
-                <div className="max-h-48 overflow-y-auto whitespace-pre-wrap text-sm text-muted-foreground">
-                  {getLocalizedReleaseNotes(updateInfo.releaseNotes)}
-                </div>
+                <ReleaseNotes markdown={getLocalizedReleaseNotes(updateInfo.releaseNotes)} />
               </>
             ) : null}
 

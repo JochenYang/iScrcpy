@@ -117,7 +117,7 @@ Opening DevTools as a **separate window** makes Chromium move `document.activeEl
 
 1. Update `package.json` version, `CHANGELOG.md` (Keep a Changelog), and `version.json` (per-locale release notes + download URLs + a `sha256` per installer, keyed like `downloadUrl`: `certutil -hashfile dist\iScrcpy-<v>-win-x64.exe SHA256`, `shasum -a 256` on macOS/Linux). The app verifies the downloaded installer against it and deletes the file on mismatch; a manifest without the field (1.3.0 and earlier) is accepted with a warning in the log.
 2. `npm run dist:<os>`; verify on the packaged build: DevTools chords disabled, bundled scrcpy/adb present under `resources/app/<os>`.
-3. Release notes are shown in-app by `UpdateDialog`; `getLocalizedReleaseNotes` picks the locale.
+3. Release notes are shown in-app by `UpdateDialog`; `getLocalizedReleaseNotes` picks the locale and `src/components/ReleaseNotes.tsx` renders them as formatted text (headings `###`, bullet lists `- `, inline `` `code` `` and `**bold**`; a deliberate subset — no raw HTML is ever emitted, everything else stays plain text). The same markdown is the GitHub Release body, so write notes in that subset; raw `###`/`- ` markers showing in the dialog mean the renderer was bypassed.
 
 ## Logs and settings
 
