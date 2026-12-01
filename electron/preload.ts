@@ -130,9 +130,11 @@ contextBridge.exposeInMainWorld("electronAPI", {
     removeListener("camera-exit");
   },
 
-  // Listen for device change events (tracker add/change/remove; event arg is always null)
+  // Listen for device change events (tracker add/change/remove). createListener passes
+  // (event, payload); the payload is the second argument — dropping it made every
+  // device-change event arrive as the raw IpcRendererEvent and get ignored.
   onDeviceChange: (callback: (event: any, data: { type: "add" | "change" | "remove"; device: DeviceInfo }) => void) => {
-    return createListener("device-change", (data) => callback(null, data));
+    return createListener("device-change", (_event, data) => callback(null, data));
   },
   removeDeviceChangeListener: () => {
     removeListener("device-change");

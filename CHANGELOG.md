@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Quitting while a cleanup is already running waits for it instead of exiting before `taskkill` runs
 - Reconnecting a device that already has a mirror process stops the old process first so it cannot orphan the new one
 - File manager listings no longer run `readlink` / `stat` through the device shell (adbkit `stat` instead), so file names with quotes or newlines cannot break the listing
+- ADB tracker add / remove / state events now reach the renderer (the preload handed over the raw IPC event instead of the payload), so plugging or unplugging shows within ~100 ms instead of on the next 10 s poll
 
 ### Added
 

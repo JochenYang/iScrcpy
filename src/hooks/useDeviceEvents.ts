@@ -89,13 +89,13 @@ async function runLoadDevices(options: LoadDevicesOptions): Promise<void> {
             loadSucceededWithList = true;
 
             if (forceRefresh) {
+              // A Wi-Fi device the tracker just removed is already "offline", so the
+              // reconnect window is time-based: missing for 10 s, retried for a minute.
               const wifiDevicesNeedingReconnect = updatedKnown.filter(d => {
                 if (d.type !== "wifi") return false;
                 if (currentDevices.some(curr => curr.id === d.id)) return false;
-                const wasConnected = d.status === "device" || d.status === "connecting";
-                if (!wasConnected) return false;
-                const disconnectDuration = now - (d.lastSeen || 0);
-                return disconnectDuration > 10000;
+                const missingFor = now - (d.lastSeen || 0);
+                return missingFor > 10000 && missingFor < 60000;
               });
 
               for (const device of wifiDevicesNeedingReconnect) {
