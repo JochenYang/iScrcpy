@@ -118,10 +118,11 @@ Scrcpy flag changes additionally need `app/win/scrcpy.exe --help` to list every 
 - `npx shadcn add --overwrite` resets every patched beUI file and rewrites `index.css` tokens → re-apply the `docs/development.md` patch table before declaring an install done.
 - A dev server started before a CSS-pipeline change serves a stale Tailwind scan → restart `npm run dev`; trust `npm run build`, not HMR, for "is this class generated".
 - Diagnosing animation freezes from a hidden `BrowserWindow` or from Windows registry keys gives false positives → reproduce in a visible window with the real compiled CSS (`docs/development.md` → "Diagnosing animation problems").
+- `adb shell rm -rf -- <path>` with the path as separate argv: adb joins the words and the **device** shell splits them again, so a name with a space was cut in two, `rm -f` on the halves exited 0 and the UI said "deleted" (1.5.0). Send one quoted word (`quoteForDeviceShell`); never strip characters out of a path (`sanitizeDevicePath` did, silently pointing at another file).
 
 ## Tests
 
-- `npm run test:args` runs `electron/scrcpyArgs.test.ts`, `electron/sessionOverrides.test.ts`, `electron/windowColour.test.ts` (pins the window colour that lives in `main.ts`, `index.html` and `index.css`) and `electron/cspHash.test.ts` (the inline theme script's CSP hash must be line-ending independent, or packaged builds silently drop the script).
+- `npm run test:args` runs `electron/scrcpyArgs.test.ts`, `electron/sessionOverrides.test.ts`, `electron/windowColour.test.ts` (pins the window colour that lives in `main.ts`, `index.html` and `index.css`), `electron/cspHash.test.ts` (the inline theme script's CSP hash must be line-ending independent, or packaged builds silently drop the script) and `electron/shellQuote.test.ts` (a device path reaches `adb shell` as one quoted word; `main.ts` never rewrites a path).
 - Tests must **import** the shipped modules; do not reimplement the builder inside the test.
 - Without a real device: arg unit tests + CLI help/grep are enough to guard unknown-option regressions; full hardware E2E is not the default gate for this repo.
 

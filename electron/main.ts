@@ -8,6 +8,7 @@ import { Adb } from "@devicefarmer/adbkit";
 import prettyBytes from "pretty-bytes";
 import { download } from "electron-dl";
 import { buildScrcpyArgs, parseScrcpyListIds } from "./scrcpyArgs";
+import { quoteForDeviceShell } from "./shellQuote";
 import {
   beginIntentionalRestart,
   clearSessionOverrides,
@@ -78,13 +79,6 @@ function registerInterval(fn: () => void, timeout: number): NodeJS.Timeout {
   const interval = setInterval(fn, timeout);
   activeIntervals.add(interval);
   return interval;
-}
-
-// Security: Sanitize device path to prevent command injection
-function sanitizeDevicePath(devicePath: string): string {
-  // Remove dangerous characters that could be used for command injection
-  const dangerousChars = /[;&| `$<>{}()\[\]\\]/g;
-  return devicePath.replace(dangerousChars, "").trim();
 }
 
 // Security: Validate save path to prevent path traversal
@@ -1939,12 +1933,6 @@ ipcMain.handle(
       return { success: false, error: "Invalid device ID format" };
     }
 
-    // Sanitize device path to prevent command injection
-    const sanitizedDevicePath = sanitizeDevicePath(devicePath);
-    if (sanitizedDevicePath !== devicePath) {
-      logger.warn(`Device path sanitized: ${devicePath} -> ${sanitizedDevicePath}`);
-    }
-
     const adbPath = getAdbPath();
 
     return new Promise((resolve) => {
@@ -1968,9 +1956,11 @@ ipcMain.handle(
         return resolve({ success: false, error: "Invalid save path: path traversal detected" });
       }
 
-      // Use spawn with explicit args to avoid shell encoding issues
+      // Use spawn with explicit args to avoid shell encoding issues. The device path is
+      // a local argument that adb sends over its own protocol: no device shell, so a
+      // name with spaces or quotes needs no quoting and must not be rewritten.
       const { spawn } = require("child_process");
-      const args = ["-s", deviceId, "pull", sanitizedDevicePath, validatedPath];
+      const args = ["-s", deviceId, "pull", devicePath, validatedPath];
       const child = spawn(adbPath, args);
 
       let stderr = "";
@@ -2012,18 +2002,13 @@ ipcMain.handle(
       return { success: false, error: "Invalid device ID format" };
     }
 
-    // Sanitize device path to prevent command injection
-    const sanitizedDevicePath = sanitizeDevicePath(devicePath);
-    if (sanitizedDevicePath !== devicePath) {
-      logger.warn(`Device path sanitized: ${devicePath} -> ${sanitizedDevicePath}`);
-    }
-
     const adbPath = getAdbPath();
 
     return new Promise((resolve) => {
-      // Use spawn with explicit args to avoid shell encoding issues
+      // Use spawn with explicit args to avoid shell encoding issues. Same as pull: the
+      // device path is a local argument, never rewritten.
       const { spawn } = require("child_process");
-      const args = ["-s", deviceId, "push", filePath, sanitizedDevicePath];
+      const args = ["-s", deviceId, "push", filePath, devicePath];
       const child = spawn(adbPath, args);
 
       let stderr = "";
@@ -2039,7 +2024,7 @@ ipcMain.handle(
           return;
         }
 
-        logger.info(`Uploaded file to ${deviceId}: ${filePath} -> ${sanitizedDevicePath}`);
+        logger.info(`Uploaded file to ${deviceId}: ${filePath} -> ${devicePath}`);
         resolve({ success: true });
       });
 
@@ -2065,18 +2050,14 @@ ipcMain.handle(
       return { success: false, error: "Invalid device ID format" };
     }
 
-    // Sanitize device path to prevent command injection
-    const sanitizedPath = sanitizeDevicePath(devicePath);
-    if (sanitizedPath !== devicePath) {
-      logger.warn(`Path sanitized: ${devicePath} -> ${sanitizedPath}`);
-    }
-
     const adbPath = getAdbPath();
 
     return new Promise((resolve) => {
       // Use spawn with explicit args to avoid shell injection
       const { spawn } = require("child_process");
-      const args = ["-s", deviceId, "shell", "rm", "-rf", "--", sanitizedPath];
+      // `adb shell` joins its arguments with spaces and the device shell splits them
+      // again: the path must travel as one quoted word (spaces, quotes, `$` all literal).
+      const args = ["-s", deviceId, "shell", `rm -rf -- ${quoteForDeviceShell(devicePath)}`];
       const child = spawn(adbPath, args);
 
       let stderr = "";
@@ -2091,7 +2072,7 @@ ipcMain.handle(
           resolve({ success: false, error: stderr || "Delete failed" });
           return;
         }
-        logger.info(`Deleted file on ${deviceId}: ${sanitizedPath}`);
+        logger.info(`Deleted file on ${deviceId}: ${devicePath}`);
         resolve({ success: true });
       });
 
@@ -2117,18 +2098,13 @@ ipcMain.handle(
       return { success: false, error: "Invalid device ID format" };
     }
 
-    // Sanitize device path to prevent command injection
-    const sanitizedPath = sanitizeDevicePath(devicePath);
-    if (sanitizedPath !== devicePath) {
-      logger.warn(`Path sanitized: ${devicePath} -> ${sanitizedPath}`);
-    }
-
     const adbPath = getAdbPath();
 
     return new Promise((resolve) => {
       // Use spawn with explicit args to avoid shell injection
       const { spawn } = require("child_process");
-      const args = ["-s", deviceId, "shell", "mkdir", "-p", "--", sanitizedPath];
+      // Same quoting as delete: `adb shell` re-splits its arguments on the device.
+      const args = ["-s", deviceId, "shell", `mkdir -p -- ${quoteForDeviceShell(devicePath)}`];
       const child = spawn(adbPath, args);
 
       let stderr = "";
@@ -2143,7 +2119,7 @@ ipcMain.handle(
           resolve({ success: false, error: stderr || "Create folder failed" });
           return;
         }
-        logger.info(`Created folder on ${deviceId}: ${sanitizedPath}`);
+        logger.info(`Created folder on ${deviceId}: ${devicePath}`);
         resolve({ success: true });
       });
 
