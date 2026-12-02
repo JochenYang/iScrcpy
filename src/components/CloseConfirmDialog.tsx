@@ -1,3 +1,4 @@
+import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/motion/button/base";
@@ -10,6 +11,8 @@ interface CloseConfirmDialogProps {
   onMinimizeToTray: () => void;
   onQuit: () => Promise<void>;
   isQuitting?: boolean;
+  /** The window's close button, which the dialog grows out of and folds back into. */
+  sourceRef?: RefObject<HTMLElement | null>;
 }
 
 export default function CloseConfirmDialog({
@@ -18,8 +21,23 @@ export default function CloseConfirmDialog({
   onMinimizeToTray,
   onQuit,
   isQuitting = false,
+  sourceRef,
 }: CloseConfirmDialogProps) {
   const { t } = useTranslation();
+  // Alt+F4 and the window's close command open this with nothing focused. The trap
+  // then has no opener to return to, so focus would be stranded on <body>; hand it to
+  // the close button instead, which is where the dialog folds back to. Recorded in a
+  // layout effect: the trap's own (passive, child-first) effect moves focus into the
+  // panel before any passive effect here could read it.
+  const stranded = useRef(false);
+  useLayoutEffect(() => {
+    if (open) {
+      stranded.current = document.activeElement === null || document.activeElement === document.body;
+    }
+  }, [open]);
+  useEffect(() => {
+    if (!open && stranded.current) sourceRef?.current?.focus({ preventScroll: true });
+  }, [open, sourceRef]);
 
   return (
     <MorphingModal
@@ -29,6 +47,7 @@ export default function CloseConfirmDialog({
       ariaLabel={t("settings.closeConfirm.title")}
       labels={{ close: t("common.close") }}
       className="max-w-md"
+      sourceRef={sourceRef}
     >
       <div className="flex flex-col">
         <div className="mb-4 flex items-center justify-between">

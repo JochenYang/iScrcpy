@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { electronAPI } from "../utils/electron";
 import UpdateDialog from "../components/UpdateDialog";
 import { Github, ExternalLink, RefreshCw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/motion/button/base";
 
 interface VersionInfo {
@@ -19,6 +19,8 @@ export default function AboutPage() {
     adbVersion: "...",
   });
   const [showUpdateDialog, setShowUpdateDialog] = useState(false);
+  // The update dialog grows out of the check button.
+  const checkUpdateRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     // Get app version from package.json
@@ -138,6 +140,7 @@ export default function AboutPage() {
         {/* Update Check Button */}
         <div className="border-t border-border" />
         <Button
+          ref={checkUpdateRef}
           variant="outline"
           className="w-full"
           onClick={() => setShowUpdateDialog(true)}
@@ -147,8 +150,13 @@ export default function AboutPage() {
         </Button>
       </section>
 
-      {/* Update Dialog */}
-      {showUpdateDialog && <UpdateDialog onClose={() => setShowUpdateDialog(false)} />}
+      {/* Update Dialog: kept mounted while closed so the fold back into the check
+          button can play; `open` drives the check and the panel. */}
+      <UpdateDialog
+        open={showUpdateDialog}
+        onClose={() => setShowUpdateDialog(false)}
+        sourceRef={checkUpdateRef}
+      />
     </div>
   );
 }

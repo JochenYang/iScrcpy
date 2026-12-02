@@ -3,18 +3,24 @@
 
 import {
   AnimatePresence,
+  animate,
+  type AnimationPlaybackControlsWithThen,
   motion,
+  useMotionValue,
   useReducedMotion,
+  type Variants,
 } from "motion/react";
 import {
   type ReactNode,
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
   useRef,
   useState,
+  type RefObject,
 } from "react";
-import { EASE_OUT, SPRING_PANEL } from "@/lib/ease";
+import { EASE_OUT, SPRING_MORPH, SPRING_PANEL } from "@/lib/ease";
 import { focusablesIn } from "@/lib/focusable";
 import { useFocusTrap } from "@/lib/hooks/use-focus-trap";
 import { useMessages } from "@/lib/i18n";
@@ -29,6 +35,15 @@ export const morphingModalMessages = {
 
 export type MorphingModalMessages = typeof morphingModalMessages;
 
+// Project patch: a panel with a `sourceRef` grows out of that control and folds back
+// into it on the product's shared-surface spring, so opening and closing travel the
+// same path with a little give at the end.
+const MORPH = SPRING_MORPH;
+// The surface is on screen within the first frames of the morph; on the way back it
+// leaves only at the end so the fold stays visible.
+const SURFACE_IN = { duration: 0.15, ease: EASE_OUT } as const;
+const SURFACE_OUT = { duration: 0.12, delay: 0.3, ease: EASE_OUT } as const;
+
 export interface MorphingModalProps {
   /** Which view is currently shown. `null` closes the modal. */
   viewId: string | null;
@@ -42,10 +57,15 @@ export interface MorphingModalProps {
    * first heading in the current view.
    */
   ariaLabel?: string;
-  /** Classes merged onto the dialog panel. */
+  /** Classes merged onto the shell that sizes the dialog (`max-w-*`). */
   className?: string;
   /** Override any built-in string. */
   labels?: Partial<MorphingModalMessages>;
+  /**
+   * The control the panel grows out of and folds back into; its rect is read when the
+   * panel opens and again when it closes. Without it the panel rises in place.
+   */
+  sourceRef?: RefObject<HTMLElement | null>;
 }
 
 export function MorphingModal({
@@ -56,11 +76,33 @@ export function MorphingModal({
   ariaLabel,
   className,
   labels,
+  sourceRef,
 }: MorphingModalProps) {
   const t = useMessages("morphingModal", morphingModalMessages, labels);
   const open = viewId !== null;
   const reduce = useReducedMotion();
   const panelRef = useRef<HTMLDivElement>(null);
+  // Shell transform for the source morph. Origin is the top-left corner so the live
+  // rect reads back as a layout box.
+  const shellRef = useRef<HTMLDivElement>(null);
+  const x = useMotionValue(0);
+  const y = useMotionValue(0);
+  const scale = useMotionValue(1);
+  // Read per render: the trigger stays mounted under the modal, and the exit variant
+  // is taken from the last render in which the panel was still present.
+  const morph = open && !reduce && Boolean(sourceRef?.current);
+  // The panel's layout projection measures viewport boxes. While the shell carries a
+  // transform (the opening morph, the folding exit) a re-measure would read the scaled
+  // box and snap the panel, so layout animation is off for exactly those windows. A
+  // caller that mounts with the panel already open starts inside the window too.
+  const [morphing, setMorphing] = useState(morph);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    if (!reduce && sourceRef?.current) setMorphing(true);
+  }
+  const openRef = useRef(open);
+  openRef.current = open;
   const uid = useId();
   const [headingId, setHeadingId] = useState<string>();
 
@@ -100,6 +142,84 @@ export function MorphingModal({
   });
   const enterY = reduce ? 0 : placement === "bottom" ? 40 : 20;
   const enterScale = reduce ? 1 : 0.97;
+  // With a source the shell carries the travel; the panel itself only has to come on
+  // screen and, on the way back, leave at the end.
+  const panelInitial = morph ? { opacity: 0 } : { opacity: 0, y: enterY, scale: enterScale };
+  const panelAnimate = morph
+    ? { opacity: 1, transition: SURFACE_IN }
+    : { opacity: 1, y: 0, scale: 1 };
+  const panelExit = morph
+    ? { opacity: 0, transition: SURFACE_OUT }
+    : {
+        opacity: 0,
+        y: enterY,
+        scale: reduce ? 1 : 0.98,
+        transition: { duration: 0.18, ease: EASE_OUT },
+      };
+
+  /** The transform that tucks the shell into `source`, measured from its live frame. */
+  const poseFrom = useCallback(
+    (source: DOMRect) => {
+      const shell = shellRef.current;
+      if (!shell) return { x: 0, y: 0, scale: 1 };
+      // `translate(x, y) scale(s)` from the top-left corner maps a box edge to
+      // x + s * edge, so the width divides by the scale but the edge only loses the
+      // translation.
+      const rect = shell.getBoundingClientRect();
+      const s0 = scale.get();
+      const box = {
+        left: rect.left - x.get(),
+        top: rect.top - y.get(),
+        width: rect.width / s0,
+        height: rect.height / s0,
+      };
+      const s = Math.min(source.width / box.width, source.height / box.height);
+      // Centre the scaled shell on the control's centre.
+      return {
+        x: source.left + source.width / 2 - (box.width * s) / 2 - box.left,
+        y: source.top + source.height / 2 - (box.height * s) / 2 - box.top,
+        scale: s,
+      };
+    },
+    [scale, x, y],
+  );
+
+  // Open: the shell starts tucked into the source and travels to its place. Writing the
+  // transform here beats the first paint; a motion value set here only reaches the DOM
+  // next frame. Motion then animates from the same values.
+  useLayoutEffect(() => {
+    if (!morph) return;
+    const source = sourceRef?.current?.getBoundingClientRect();
+    if (!source) return;
+    const from = poseFrom(source);
+    x.set(from.x);
+    y.set(from.y);
+    scale.set(from.scale);
+    const shell = shellRef.current;
+    if (shell) shell.style.transform = `translate(${from.x}px, ${from.y}px) scale(${from.scale})`;
+    const animations: AnimationPlaybackControlsWithThen[] = [
+      animate(x, 0, MORPH),
+      animate(y, 0, MORPH),
+      animate(scale, 1, MORPH),
+    ];
+    // Stopping the entrance on close lets the exit variant take over from the live
+    // frame; the stopped controls still resolve, so only a finished entrance (still
+    // open) may end the window — the exit keeps its own until `onExitComplete`.
+    void Promise.all(animations).then(() => {
+      if (openRef.current) setMorphing(false);
+    });
+    return () => animations.forEach((controls) => controls.stop());
+  }, [morph, poseFrom, sourceRef, scale, x, y]);
+
+  // Close: fold back into the control from wherever the shell currently is.
+  const shellVariants: Variants = {
+    exit: () => {
+      const source = sourceRef?.current?.getBoundingClientRect();
+      if (!source) return {};
+      const to = poseFrom(source);
+      return { x: to.x, y: to.y, scale: to.scale, transition: MORPH };
+    },
+  };
 
   useScrollLock(open);
 
@@ -111,7 +231,10 @@ export function MorphingModal({
   // the exit rather than when it ends - `open` is already false for those
   // frames.
   return (
-    <AnimatePresence initial={false}>
+    <AnimatePresence
+      initial={false}
+      onExitComplete={() => setMorphing(false)}
+    >
       {open ? (
         <PresenceGate key="backdrop">
           {({ gate }) => (
@@ -147,29 +270,28 @@ export function MorphingModal({
               )}
             >
               <motion.div
+                ref={shellRef}
+                variants={shellVariants}
+                exit={morph ? "exit" : undefined}
+                style={{ x, y, scale, transformOrigin: "0 0" }}
+                className={cn("w-full max-w-sm", className)}
+              >
+              <motion.div
                 ref={panelRef}
                 role="dialog"
                 aria-modal="true"
                 aria-label={ariaLabel}
                 aria-labelledby={ariaLabel ? undefined : headingId}
                 tabIndex={-1}
-                layout
-                initial={{ opacity: 0, y: enterY, scale: enterScale }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{
-                  opacity: 0,
-                  y: enterY,
-                  scale: reduce ? 1 : 0.98,
-                  transition: { duration: 0.18, ease: EASE_OUT },
-                }}
+                layout={!morphing}
+                initial={panelInitial}
+                animate={panelAnimate}
+                exit={panelExit}
                 transition={SPRING_PANEL}
                 {...gate}
-                className={cn(
-                  "pointer-events-auto relative w-full max-w-sm overflow-hidden rounded-2xl border border-border bg-background shadow-2xl outline-none will-change-transform",
-                  className,
-                )}
+                className="pointer-events-auto relative w-full overflow-hidden rounded-2xl border border-border bg-background shadow-2xl outline-none will-change-transform"
               >
-                <motion.div layout="position" className="p-5">
+                <motion.div layout={morphing ? false : "position"} className="p-5">
                   <AnimatePresence mode="popLayout" initial={false}>
                     {/* The motion element is the direct child so popLayout can
                         take its ref and lift the outgoing view out of flow;
@@ -178,10 +300,14 @@ export function MorphingModal({
                     <motion.div
                       key={viewId}
                       data-view={viewId}
+                      // With a source the view is on screen for the whole travel: it
+                      // rides inside the growing panel and only leaves with it at the end.
                       initial={
-                        reduce
-                          ? { opacity: 0 }
-                          : { opacity: 0, y: 8, filter: "blur(4px)" }
+                        morph
+                          ? false
+                          : reduce
+                            ? { opacity: 0 }
+                            : { opacity: 0, y: 8, filter: "blur(4px)" }
                       }
                       animate={
                         reduce
@@ -203,23 +329,25 @@ export function MorphingModal({
                             }
                       }
                       exit={
-                        reduce
-                          ? {
-                              opacity: 0,
-                              transition: {
-                                duration: 0.14,
-                                ease: EASE_OUT,
-                              },
-                            }
-                          : {
-                              opacity: 0,
-                              y: -8,
-                              filter: "blur(4px)",
-                              transition: {
-                                duration: 0.16,
-                                ease: EASE_OUT,
-                              },
-                            }
+                        morph
+                          ? { opacity: 0, transition: SURFACE_OUT }
+                          : reduce
+                            ? {
+                                opacity: 0,
+                                transition: {
+                                  duration: 0.14,
+                                  ease: EASE_OUT,
+                                },
+                              }
+                            : {
+                                opacity: 0,
+                                y: -8,
+                                filter: "blur(4px)",
+                                transition: {
+                                  duration: 0.16,
+                                  ease: EASE_OUT,
+                                },
+                              }
                       }
                     >
                       <PresenceGate>
@@ -232,6 +360,7 @@ export function MorphingModal({
                     </motion.div>
                   </AnimatePresence>
                 </motion.div>
+              </motion.div>
               </motion.div>
             </div>
           )}

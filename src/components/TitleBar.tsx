@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { languages } from "../i18n";
 import {
@@ -28,9 +28,11 @@ import appIcon from "../assets/icon.png";
 interface TitleBarProps {
   sidebarCollapsed: boolean;
   onToggleSidebar: () => void;
+  /** Receives the close button so the close-confirm dialog can grow out of it. */
+  closeButtonRef?: Ref<HTMLButtonElement>;
 }
 
-export default function TitleBar({ sidebarCollapsed, onToggleSidebar }: TitleBarProps) {
+export default function TitleBar({ sidebarCollapsed, onToggleSidebar, closeButtonRef }: TitleBarProps) {
   const { t, i18n } = useTranslation();
   const [showLanguageMenu, setShowLanguageMenu] = useState(false);
   const [soundsEnabled, toggleSounds] = useUiSounds();
@@ -213,6 +215,7 @@ export default function TitleBar({ sidebarCollapsed, onToggleSidebar }: TitleBar
         </Tooltip>
         <Tooltip content={t("titlebar.close")} side="bottom">
           <Button
+            ref={closeButtonRef}
             variant="ghost"
             size="icon"
             aria-label={t("titlebar.close")}

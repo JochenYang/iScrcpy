@@ -34,6 +34,8 @@ export default function LogsPage() {
   const [confirmClear, setConfirmClear] = useState(false);
   const [logStats, setLogStats] = useState<{ count: number; size: string }>({ count: 0, size: "0 KB" });
   const radioRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  // The confirm dialog grows out of the clear-logs button.
+  const clearLogsRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     loadLogLevel();
@@ -204,6 +206,7 @@ export default function LogsPage() {
             {t("about.openLogsFolder")}
           </Button>
           <Button
+            ref={clearLogsRef}
             variant="outline"
             onClick={handleClearLogs}
             disabled={clearing || logStats.count === 0}
@@ -221,6 +224,7 @@ export default function LogsPage() {
         ariaLabel={t("settings.clearLogs")}
         labels={{ close: t("common.close") }}
         className="max-w-sm"
+        sourceRef={clearLogsRef}
       >
         <div className="flex flex-col">
           <h2 className="mb-3 text-base font-medium text-foreground">{t("settings.clearLogs")}</h2>

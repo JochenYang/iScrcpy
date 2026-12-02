@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { CheckCircle, ExternalLink, X } from "lucide-react";
 import { Button } from "@/components/motion/button/base";
@@ -10,7 +10,11 @@ import { useSoundSettings } from "@/lib/sound";
 import { electronAPI } from "../utils/electron";
 
 interface UpdateDialogProps {
+  /** Mounted for the life of the page so the fold back into the check button can play. */
+  open: boolean;
   onClose: () => void;
+  /** The "check for updates" button, which the dialog grows out of and folds back into. */
+  sourceRef?: RefObject<HTMLElement | null>;
 }
 
 interface UpdateInfo {
@@ -22,7 +26,7 @@ interface UpdateInfo {
   publishedAt?: string;
 }
 
-export default function UpdateDialog({ onClose }: UpdateDialogProps) {
+export default function UpdateDialog({ open, onClose, sourceRef }: UpdateDialogProps) {
   const { t, i18n } = useTranslation();
   // A lone action should not stretch edge to edge; pairs split the row evenly.
   const actionClass = (buttonCount: number) =>
@@ -38,6 +42,22 @@ export default function UpdateDialog({ onClose }: UpdateDialogProps) {
   const reportProgress = useRef<((progress: number) => void) | null>(null);
   const soundEnabled = useSoundSettings().enabled;
 
+  // Every opening is a fresh check. Resolved during render so the panel's first frame
+  // already carries the checking content: the morph measures that box, and an empty
+  // panel would start the fold from the wrong size.
+  const [openedFor, setOpenedFor] = useState(open);
+  if (openedFor !== open) {
+    setOpenedFor(open);
+    if (open) {
+      setChecking(true);
+      setUpdateInfo(null);
+      setDownloadPath(null);
+      setViaProxy(false);
+      setInstallReady(false);
+      setError(null);
+    }
+  }
+
   const getLocalizedReleaseNotes = (releaseNotes?: string | Record<string, string>): string => {
     if (!releaseNotes) return "";
     if (typeof releaseNotes === "string") return releaseNotes;
@@ -46,6 +66,7 @@ export default function UpdateDialog({ onClose }: UpdateDialogProps) {
   };
 
   useEffect(() => {
+    if (!open) return;
     checkForUpdates();
 
     // Listen for download progress. The IPC sends 0-100; DownloadButton wants 0-1.
@@ -58,7 +79,7 @@ export default function UpdateDialog({ onClose }: UpdateDialogProps) {
       reportProgress.current = null;
       window.electronAPI.removeDownloadProgressListener?.();
     };
-  }, []);
+  }, [open]);
 
   // Let the button fold into its check before the install action takes its place.
   useEffect(() => {
@@ -153,12 +174,13 @@ export default function UpdateDialog({ onClose }: UpdateDialogProps) {
 
   return (
     <MorphingModal
-      viewId="update"
+      viewId={open ? "update" : null}
       onClose={onClose}
       placement="center"
       ariaLabel={t("settings.update.title")}
       labels={{ close: t("common.close") }}
       className="max-w-md"
+      sourceRef={sourceRef}
     >
       <div className="flex flex-col">
         <div className="mb-4 flex items-center justify-between">

@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, useState, useEffect, type ReactNode } from "react";
+import { memo, useCallback, useMemo, useRef, useState, useEffect, type ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import TitleBar from "./components/TitleBar";
 import Sidebar, { SidebarInset } from "./components/Sidebar";
@@ -98,6 +98,8 @@ function App() {
   const mountedTabs = useKeepAliveTabs(activeTab);
   const [showCloseConfirm, setShowCloseConfirm] = useState(false);
   const [isQuitting, setIsQuitting] = useState(false);
+  // The close-confirm dialog grows out of the title bar's close button.
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
   // The toggle lives in the title bar, so the shell owns the width state.
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     const saved = localStorage.getItem("sidebar-collapsed");
@@ -170,6 +172,7 @@ function App() {
       <TitleBar
         sidebarCollapsed={sidebarCollapsed}
         onToggleSidebar={toggleSidebar}
+        closeButtonRef={closeButtonRef}
       />
       <div className="flex flex-1 min-h-0">
         <Sidebar
@@ -190,6 +193,7 @@ function App() {
         onMinimizeToTray={() => handleCloseConfirm("minimize")}
         onQuit={() => handleCloseConfirm("quit")}
         isQuitting={isQuitting}
+        sourceRef={closeButtonRef}
       />
       <ToastHost />
     </div>
