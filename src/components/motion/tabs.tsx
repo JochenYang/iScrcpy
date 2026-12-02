@@ -37,6 +37,8 @@ type IconDisplay = "always" | "selected";
 
 type Ctx = {
   value: string;
+  /** Which way panels travel: +1 towards a tab right of the previous one, -1 left. */
+  direction: 1 | -1;
   setValue: (v: string) => void;
   layoutId: string;
   variant: Variant;
@@ -125,6 +127,10 @@ export function Tabs<T extends string = string>({
   const reduce = useReducedMotion();
   const controlled = value !== undefined;
   const current = controlled ? value : internal;
+  // Which way the content travels, resolved during render so the panels animate in
+  // the same commit as the selection change.
+  const [selection, setSelection] = useState({ current, previous: current });
+  if (selection.current !== current) setSelection({ current, previous: selection.current });
   const play = useSound(selectSound, { enabled: sound });
   const setValue = useCallback(
     (v: string) => {
@@ -153,6 +159,9 @@ export function Tabs<T extends string = string>({
       return next;
     });
   }, []);
+  // Registration order is DOM order, so the map keys rank the tabs left to right.
+  const order = useMemo(() => Array.from(tabs.keys()), [tabs]);
+  const direction: 1 | -1 = order.indexOf(current) < order.indexOf(selection.previous) ? -1 : 1;
   const [panels, setPanels] = useState<ReadonlySet<string>>(new Set());
   const registerPanel = useCallback((panel: string) => {
     setPanels((set) => (set.has(panel) ? set : new Set(set).add(panel)));
@@ -178,6 +187,7 @@ export function Tabs<T extends string = string>({
   const contextValue = useMemo(
     () => ({
       value: current,
+      direction,
       setValue,
       layoutId,
       variant,
@@ -195,7 +205,7 @@ export function Tabs<T extends string = string>({
       panelId,
       t,
     }),
-    [current, icons, layoutId, setValue, variant, track, placed, tabStop, registerTab, unregisterTab, panels, registerPanel, unregisterPanel, tabId, panelId, t],
+    [current, direction, icons, layoutId, setValue, variant, track, placed, tabStop, registerTab, unregisterTab, panels, registerPanel, unregisterPanel, tabId, panelId, t],
   );
   return (
     <MotionConfig transition={reduce ? { duration: 0 } : transition}>
@@ -668,7 +678,7 @@ export function TabsContent({
   children: ReactNode;
   className?: string;
 }) {
-  const { value: current, registerPanel, unregisterPanel, tabId, panelId } = useTabs();
+  const { value: current, direction, registerPanel, unregisterPanel, tabId, panelId } = useTabs();
   const reduce = useReducedMotion();
   const active = current === value;
   useLayoutEffect(() => {
@@ -683,7 +693,11 @@ export function TabsContent({
   // Project patch: one element type for both states. The stock component swaps a hidden
   // <div> for a keyed <motion.div>, which remounts the whole panel on every activation
   // (~150 ms of jsxDEV per switch on the Display settings panes). Here the panel stays
-  // mounted, `hidden` only toggles display, and the entrance animates opacity/y.
+  // mounted, `hidden` only toggles display, and the entrance animates opacity plus a
+  // slide from the side of the newly selected tab. Keyframes pin that start: a hidden
+  // panel parks at x 0, so the side it enters from follows the selection, not where it
+  // last stopped. Motion compares keyframes by value, so re-renders with an unchanged
+  // selection do not replay them.
   return (
     <motion.div
       {...a11y}
@@ -691,8 +705,12 @@ export function TabsContent({
       // Reachable with Tab so a panel without controls can still be read.
       tabIndex={0}
       initial={false}
-      animate={active ? { opacity: 1, y: 0 } : { opacity: 0, y: reduce ? 0 : 4 }}
-      transition={active ? { duration: 0.18, ease: EASE_OUT } : { duration: 0 }}
+      animate={
+        active
+          ? { opacity: [0, 1], x: reduce ? 0 : [direction * 8, 0], y: 0 }
+          : { opacity: 0, x: 0, y: 0 }
+      }
+      transition={active ? { duration: reduce ? 0.15 : 0.18, ease: EASE_OUT } : { duration: 0 }}
       className={cn("mt-4 outline-none focus-visible:ring-2 focus-visible:ring-ring/40 rounded-md", className)}
     >
       {children}

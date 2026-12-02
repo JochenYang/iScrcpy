@@ -1,4 +1,5 @@
 import { memo, useCallback, useMemo, useState, useEffect, type ReactNode } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import TitleBar from "./components/TitleBar";
 import Sidebar, { SidebarInset } from "./components/Sidebar";
 import DevicePage from "./pages/DevicePage";
@@ -11,6 +12,7 @@ import CloseConfirmDialog from "./components/CloseConfirmDialog";
 import { ToastHost } from "./components/ToastHost";
 import { electronAPI } from "./utils/electron";
 import { useDeviceEvents } from "./hooks/useDeviceEvents";
+import { EASE_OUT } from "@/lib/ease";
 import "./i18n"; // Initialize i18n
 
 export type TabType = "devices" | "display" | "encoding" | "server" | "settings" | "about";
@@ -23,6 +25,9 @@ const MIN_SPLASH_MS = 3000;
  * page element is recreated on every App render, so React re-renders every mounted
  * page per switch (~190 ms of jsxDEV work under the React dev build, ~140 ms to the
  * first frame).
+ *
+ * The shown page enters from the sidebar's side; the hidden one leaves at once, so
+ * two pages never share the scroll area and nothing remounts for an exit.
  */
 const TabPanel = memo(function TabPanel({
   render,
@@ -32,7 +37,19 @@ const TabPanel = memo(function TabPanel({
   active: boolean;
 }) {
   const content = useMemo(() => render(), [render]);
-  return <div hidden={!active}>{content}</div>;
+  const reduce = useReducedMotion();
+  return (
+    <motion.div
+      hidden={!active}
+      initial={false}
+      animate={active ? { opacity: 1, x: 0 } : { opacity: 0, x: reduce ? 0 : -8 }}
+      // A hidden page parks at the entrance values with no transition, so the next
+      // show starts from them; reduced motion keeps only a short fade.
+      transition={active ? { duration: reduce ? 0.15 : 0.18, ease: EASE_OUT } : { duration: 0 }}
+    >
+      {content}
+    </motion.div>
+  );
 });
 
 const TABS: ReadonlyArray<{ id: TabType; render: () => ReactNode }> = [
