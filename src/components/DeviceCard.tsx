@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   Smartphone,
   Radio,
@@ -19,7 +19,7 @@ import { TextMorph } from "@/components/motion/text-morph";
 import { MuteToggle } from "@/components/motion/mute-toggle";
 import { StatusIcon, type StatusIconStatus } from "@/components/motion/status-icon";
 import { Tooltip } from "@/components/motion/tooltip";
-import { EASE_OUT } from "@/lib/ease";
+import { EASE_OUT, SPRING_LAYOUT } from "@/lib/ease";
 import { useSoundSettings } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 import type { DeviceInfo } from "../types/electron";
@@ -38,7 +38,8 @@ interface DeviceCardProps {
   onToggleAudio?: (deviceId: string, enabled: boolean) => void;
   onStartCamera?: (deviceId: string) => void;
   onStopCamera?: (deviceId: string) => void;
-  onOpenFileManager?: (deviceId: string, deviceName: string) => void;
+  /** `source` is the folder button itself, read again when the panel folds back. */
+  onOpenFileManager?: (deviceId: string, deviceName: string, source: RefObject<HTMLButtonElement | null>) => void;
   onRemove?: (deviceId: string) => void;
 }
 
@@ -104,6 +105,7 @@ export default React.memo(function DeviceCard({
   const isRecording = recordingDevices.includes(device.id);
   const audioEnabled = isAudioEnabled(device.id);
   const isCameraActive = isCameraActiveFn(device.id);
+  const folderButtonRef = useRef<HTMLButtonElement>(null);
 
   // Keep the completed start state on screen long enough for the success morph to play.
   // Starting scrcpy opens its own native window and hides this one; in that case wait for
@@ -218,11 +220,32 @@ export default React.memo(function DeviceCard({
     }
   };
 
+  // A control joining or leaving the row scales in place while the others glide to
+  // make room; reduced motion keeps only the fade.
+  const control = reduce
+    ? {
+        initial: { opacity: 0 },
+        animate: { opacity: 1 },
+        exit: { opacity: 0 },
+        transition: { duration: 0.15, ease: EASE_OUT },
+      }
+    : {
+        layout: true,
+        initial: { opacity: 0, scale: 0.8 },
+        animate: { opacity: 1, scale: 1 },
+        exit: { opacity: 0, scale: 0.8 },
+        transition: { duration: 0.15, ease: EASE_OUT, layout: SPRING_LAYOUT },
+      };
+
   return (
     <motion.div
+      // Glides to its slot when a sibling card joins or leaves the list; the exit
+      // shrinks in place while the list pops it out of flow (DevicePage's AnimatePresence).
+      layout={!reduce}
       initial={reduce ? false : { opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.2, ease: EASE_OUT }}
+      exit={{ opacity: 0, scale: reduce ? 1 : 0.96, transition: { duration: 0.15, ease: EASE_OUT } }}
+      transition={{ duration: 0.2, ease: EASE_OUT, layout: SPRING_LAYOUT }}
       className={cn(
         "flex items-center gap-4 rounded-2xl border border-border bg-card p-4 transition-colors duration-200",
         isMirroring && "border-destructive/40"
@@ -249,180 +272,210 @@ export default React.memo(function DeviceCard({
         </div>
         <div className="truncate text-xs text-muted-foreground">{device.id}</div>
         <div className="mt-2 flex flex-wrap gap-2">
-          <span className={cn(BADGE_CLASS, statusBadgeClass)}>{statusText}</span>
+          {/* The status label glides letter by letter; the badge colour follows in step. */}
+          <span className={cn(BADGE_CLASS, "transition-colors duration-200", statusBadgeClass)}>
+            <TextMorph>{statusText}</TextMorph>
+          </span>
           <span className={cn(BADGE_CLASS, "bg-primary/15 text-primary")}>
             {device.type === "usb" ? "USB" : "WIFI"}
           </span>
-          {isRecording && (
-            <span
-              className={cn(
-                BADGE_CLASS,
-                "inline-flex items-center gap-1 bg-destructive/15 text-destructive"
-              )}
-            >
-              <Disc size={10} />
-              REC
-            </span>
-          )}
+          <AnimatePresence initial={false}>
+            {isRecording && (
+              <motion.span
+                key="rec"
+                initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.8 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: reduce ? 1 : 0.8 }}
+                transition={{ duration: 0.15, ease: EASE_OUT }}
+                className={cn(
+                  BADGE_CLASS,
+                  "inline-flex items-center gap-1 bg-destructive/15 text-destructive"
+                )}
+              >
+                <Disc size={10} />
+                REC
+              </motion.span>
+            )}
+          </AnimatePresence>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {device.type === "usb" &&
-          device.status === "device" &&
-          onEnableWifi && (
-            <Tooltip content={t("devices.enableWifi")} side="top">
+      {/* `relative` anchors controls popped out of the row by popLayout while they exit. */}
+      <div className="relative flex flex-wrap items-center justify-end gap-2">
+        <AnimatePresence initial={false} mode="popLayout">
+          {device.type === "usb" &&
+            device.status === "device" &&
+            onEnableWifi && (
+              <motion.div key="wifi" {...control}>
+                <Tooltip content={t("devices.enableWifi")} side="top">
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    aria-label={t("devices.enableWifi")}
+                    onClick={() => onEnableWifi(device.id)}
+                  >
+                    <Wifi size={14} />
+                  </Button>
+                </Tooltip>
+              </motion.div>
+            )}
+
+          {/* Camera button - always visible for independent camera start */}
+          <motion.div key="camera" {...control}>
+            <Tooltip content={t("devices.camera")} side="top">
               <Button
                 variant="outline"
                 size="icon"
-                aria-label={t("devices.enableWifi")}
-                onClick={() => onEnableWifi(device.id)}
+                aria-label={t("devices.camera")}
+                onClick={handleCameraToggle}
+                className={
+                  isCameraActive
+                    ? "border-primary/40 bg-primary/15 text-primary"
+                    : undefined
+                }
               >
-                <Wifi size={14} />
+                <Camera size={14} />
               </Button>
             </Tooltip>
+          </motion.div>
+
+          {/* File manager button - visible when connected */}
+          {isConnected && onOpenFileManager && (
+            <motion.div key="files" {...control}>
+              <Tooltip content={t("devices.fileManager.title")} side="top">
+                <Button
+                  ref={folderButtonRef}
+                  variant="outline"
+                  size="icon"
+                  aria-label={t("devices.fileManager.title")}
+                  onClick={() => onOpenFileManager(device.id, device.name, folderButtonRef)}
+                >
+                  <Folder size={14} />
+                </Button>
+              </Tooltip>
+            </motion.div>
           )}
 
-        {/* Camera button - always visible for independent camera start */}
-        <Tooltip content={t("devices.camera")} side="top">
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label={t("devices.camera")}
-            onClick={handleCameraToggle}
-            className={
-              isCameraActive
-                ? "border-primary/40 bg-primary/15 text-primary"
-                : undefined
-            }
-          >
-            <Camera size={14} />
-          </Button>
-        </Tooltip>
+          {/* Install APK button - visible when connected */}
+          {isConnected && (
+            <motion.div key="apk" {...control}>
+              <Tooltip content={t("devices.installApk.title")} side="top">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label={t("devices.installApk.title")}
+                  onClick={handleInstallApk}
+                >
+                  <Package size={14} />
+                </Button>
+              </Tooltip>
+            </motion.div>
+          )}
 
-        {/* File manager button - visible when connected */}
-        {isConnected && onOpenFileManager && (
-          <Tooltip content={t("devices.fileManager.title")} side="top">
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label={t("devices.fileManager.title")}
-              onClick={() => onOpenFileManager(device.id, device.name)}
-            >
-              <Folder size={14} />
-            </Button>
-          </Tooltip>
-        )}
-
-        {/* Install APK button - visible when connected */}
-        {isConnected && (
-          <Tooltip content={t("devices.installApk.title")} side="top">
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label={t("devices.installApk.title")}
-              onClick={handleInstallApk}
-            >
-              <Package size={14} />
-            </Button>
-          </Tooltip>
-        )}
-
-        {/* Recording and audio buttons - only visible when actively mirroring */}
-        {isMirroring && isConnected && (
-          <>
-            <Tooltip content={t("devices.record")} side="top">
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label={t("devices.record")}
-                onClick={handleRecordToggle}
-                className={isRecording ? "border-destructive/40 text-destructive" : undefined}
-              >
-                <Radio size={14} />
-              </Button>
-            </Tooltip>
-            <Tooltip
-              content={
-                audioEnabled
-                  ? t("devices.muteToggle.mute")
-                  : t("devices.muteToggle.unmute")
-              }
-              side="top"
-            >
-              <MuteToggle
-                muted={!audioEnabled}
-                onMutedChange={(muted) => onToggleAudio?.(device.id, !muted)}
-                sound={soundEnabled}
-                labels={{
-                  mute: audioEnabled
+          {/* Recording and audio buttons - only visible when actively mirroring */}
+          {isMirroring && isConnected && (
+            <motion.div key="record" {...control}>
+              <Tooltip content={t("devices.record")} side="top">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label={t("devices.record")}
+                  onClick={handleRecordToggle}
+                  className={isRecording ? "border-destructive/40 text-destructive" : undefined}
+                >
+                  <Radio size={14} />
+                </Button>
+              </Tooltip>
+            </motion.div>
+          )}
+          {isMirroring && isConnected && (
+            <motion.div key="audio" {...control}>
+              <Tooltip
+                content={
+                  audioEnabled
                     ? t("devices.muteToggle.mute")
-                    : t("devices.muteToggle.unmute"),
-                }}
-              />
-            </Tooltip>
-          </>
-        )}
-
-        {/* Primary action: one persistent Button, same TextMorph idiom as Display settings'
-            save button. Swapping component types here used to cut the rebound/success short. */}
-        {!isMirroring && !isStopping && onRemove && (
-          <Tooltip content={t("devices.remove")} side="top">
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label={t("devices.remove")}
-              onClick={() => onRemove(device.id)}
-              className="hover:bg-destructive/10 hover:text-destructive"
-            >
-              <Trash2 size={14} />
-            </Button>
-          </Tooltip>
-        )}
-        <Button
-          variant={isMirroring || isStopping ? "secondary" : "primary"}
-          size="sm"
-          disabled={isConnecting || isStopping || justStarted}
-          onClick={() => {
-            if (isMirroring) {
-              onDisconnect(device.id);
-              return;
-            }
-            if (isConnected) {
-              onConnect(device.id);
-            } else if (device.type === "usb") {
-              showToast(t("devices.toast.connectUsbDevice"));
-            } else {
-              if (device.status !== "offline") {
-                showToast(t("devices.toast.wifiDisconnected"));
-              } else {
-                showToast(t("devices.toast.enableWifiFirst"));
-              }
-              onConnect(device.id);
-            }
-          }}
-          className={cn(
-            // Fixed width: TextMorph still slides the glyphs, but the flex row must not
-            // reflow every sibling icon on each frame of the width spring. No disabled
-            // dimming: the label morphs (started → stop) must play on a solid button.
-            "w-28 shrink-0 justify-center disabled:opacity-100 disabled:cursor-default",
-            isMirroring && !isStopping
-              ? "border-destructive/40 text-destructive hover:border-destructive/60 hover:bg-destructive/10"
-              : undefined
+                    : t("devices.muteToggle.unmute")
+                }
+                side="top"
+              >
+                <MuteToggle
+                  muted={!audioEnabled}
+                  onMutedChange={(muted) => onToggleAudio?.(device.id, !muted)}
+                  sound={soundEnabled}
+                  labels={{
+                    mute: audioEnabled
+                      ? t("devices.muteToggle.mute")
+                      : t("devices.muteToggle.unmute"),
+                  }}
+                />
+              </Tooltip>
+            </motion.div>
           )}
-        >
-          {/* No "starting…" step on purpose: one label change (start → started) reads as
-              one motion; a loading label in between made the transition look jumpy. */}
-          <TextMorph>
-            {isStopping
-              ? t("devices.status.stopped")
-              : justStarted
-                ? t("devices.status.started")
-                : isMirroring
-                  ? t("devices.disconnect")
-                  : t("devices.connect")}
-          </TextMorph>
-        </Button>
+
+          {/* Primary action: one persistent Button, same TextMorph idiom as Display settings'
+              save button. Swapping component types here used to cut the rebound/success short. */}
+          {!isMirroring && !isStopping && onRemove && (
+            <motion.div key="remove" {...control}>
+              <Tooltip content={t("devices.remove")} side="top">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label={t("devices.remove")}
+                  onClick={() => onRemove(device.id)}
+                  className="hover:bg-destructive/10 hover:text-destructive"
+                >
+                  <Trash2 size={14} />
+                </Button>
+              </Tooltip>
+            </motion.div>
+          )}
+          <motion.div key="action" {...control}>
+            <Button
+              variant={isMirroring || isStopping ? "secondary" : "primary"}
+              size="sm"
+              disabled={isConnecting || isStopping || justStarted}
+              onClick={() => {
+                if (isMirroring) {
+                  onDisconnect(device.id);
+                  return;
+                }
+                if (isConnected) {
+                  onConnect(device.id);
+                } else if (device.type === "usb") {
+                  showToast(t("devices.toast.connectUsbDevice"));
+                } else {
+                  if (device.status !== "offline") {
+                    showToast(t("devices.toast.wifiDisconnected"));
+                  } else {
+                    showToast(t("devices.toast.enableWifiFirst"));
+                  }
+                  onConnect(device.id);
+                }
+              }}
+              className={cn(
+                // Fixed width: TextMorph still slides the glyphs, but the flex row must not
+                // reflow every sibling icon on each frame of the width spring. No disabled
+                // dimming: the label morphs (started → stop) must play on a solid button.
+                "w-28 shrink-0 justify-center disabled:opacity-100 disabled:cursor-default",
+                isMirroring && !isStopping
+                  ? "border-destructive/40 text-destructive hover:border-destructive/60 hover:bg-destructive/10"
+                  : undefined
+              )}
+            >
+              {/* No "starting…" step on purpose: one label change (start → started) reads as
+                  one motion; a loading label in between made the transition look jumpy. */}
+              <TextMorph>
+                {isStopping
+                  ? t("devices.status.stopped")
+                  : justStarted
+                    ? t("devices.status.started")
+                    : isMirroring
+                      ? t("devices.disconnect")
+                      : t("devices.connect")}
+              </TextMorph>
+            </Button>
+          </motion.div>
+        </AnimatePresence>
       </div>
     </motion.div>
   );

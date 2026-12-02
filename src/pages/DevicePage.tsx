@@ -1,6 +1,6 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Plus, Smartphone, Usb, Wifi } from "lucide-react";
 import { electronAPI } from "../utils/electron";
 import { showToast } from "../utils/toast";
@@ -12,8 +12,16 @@ import { Button } from "@/components/motion/button/base";
 import { Input } from "@/components/motion/input";
 import { Loader } from "@/components/motion/loader";
 import { RefreshButton } from "@/components/motion/refresh-button";
-import { EASE_OUT } from "@/lib/ease";
+import { EASE_DRAWER, EASE_OUT } from "@/lib/ease";
+import { PresenceGate } from "@/lib/presence-gate";
 import { useSoundSettings } from "@/lib/sound";
+
+// The add-device row: its box travels on the drawer curve; content that exists on one
+// side only fades out early on the way out and fades in once the box is mostly there.
+const ROW_LAYOUT = { duration: 0.3, ease: EASE_DRAWER } as const;
+const ROW_CONTENT_IN = { duration: 0.15, delay: 0.15, ease: EASE_OUT } as const;
+const ROW_CONTENT_OUT = { duration: 0.1, ease: EASE_OUT } as const;
+const ROW_FADE = { duration: 0.15, ease: EASE_OUT } as const;
 
 export default function DevicePage() {
   const { t } = useTranslation();
@@ -34,7 +42,22 @@ export default function DevicePage() {
   } = useDeviceStore();
   const [wifiIp, setWifiIp] = useState("");
   const [showWifiInput, setShowWifiInput] = useState(false);
-  const [fileManagerDevice, setFileManagerDevice] = useState<{id: string; name: string} | null>(null);
+  const addWifiRef = useRef<HTMLButtonElement>(null);
+  // Folding the input row back removes the control that held focus (Cancel, or the
+  // field after a successful connect): hand it to the add button, which is mounted in
+  // the same commit.
+  const wifiRowWasOpen = useRef(false);
+  useEffect(() => {
+    const wasOpen = wifiRowWasOpen.current;
+    wifiRowWasOpen.current = showWifiInput;
+    if (wasOpen && !showWifiInput) addWifiRef.current?.focus({ preventScroll: true });
+  }, [showWifiInput]);
+  const [fileManagerDevice, setFileManagerDevice] = useState<{
+    id: string;
+    name: string;
+    /** The folder button the panel grows out of, read again when it folds back. */
+    source: RefObject<HTMLElement | null>;
+  } | null>(null);
   const [isInitializing, setIsInitializing] = useState(true);
   const [stoppingDevices, setStoppingDevices] = useState<ReadonlySet<string>>(() => new Set());
 
@@ -197,8 +220,8 @@ export default function DevicePage() {
     }
   }, [t, removeCameraDevice]);
 
-  const openFileManager = useCallback((deviceId: string, deviceName: string) => {
-    setFileManagerDevice({ id: deviceId, name: deviceName });
+  const openFileManager = useCallback((deviceId: string, deviceName: string, source: RefObject<HTMLElement | null>) => {
+    setFileManagerDevice({ id: deviceId, name: deviceName, source });
   }, []);
 
   const closeFileManager = useCallback(() => {
@@ -379,30 +402,32 @@ export default function DevicePage() {
           <Usb size={16} />
           {t("devices.usbDevices")}
         </h2>
-        <div className="flex flex-col gap-3" id="usb-devices">
-          {usbDevices.map((device) => {
-            // device.status is already updated with latest ADB status
-            return (
-              <DeviceCard
-                key={device.id}
-                device={device}
-                isConnected={device.status === "device"}
-                isMirroring={mirroringDevices.includes(device.id)}
-                isConnecting={connectingDevices.includes(device.id)}
-                isStopping={stoppingDevices.has(device.id)}
-                onConnect={connectDevice}
-                onDisconnect={disconnectDevice}
-                onEnableWifi={enableWifiMode}
-                onStartRecord={startRecord}
-                onStopRecord={stopRecord}
-                onToggleAudio={toggleAudio}
-                onStartCamera={startCamera}
-                onStopCamera={stopCamera}
-                onOpenFileManager={openFileManager}
-                onRemove={handleRemoveDevice}
-              />
-            );
-          })}
+        <div className="relative flex flex-col gap-3" id="usb-devices">
+          <AnimatePresence initial={false} mode="popLayout">
+            {usbDevices.map((device) => {
+              // device.status is already updated with latest ADB status
+              return (
+                <DeviceCard
+                  key={device.id}
+                  device={device}
+                  isConnected={device.status === "device"}
+                  isMirroring={mirroringDevices.includes(device.id)}
+                  isConnecting={connectingDevices.includes(device.id)}
+                  isStopping={stoppingDevices.has(device.id)}
+                  onConnect={connectDevice}
+                  onDisconnect={disconnectDevice}
+                  onEnableWifi={enableWifiMode}
+                  onStartRecord={startRecord}
+                  onStopRecord={stopRecord}
+                  onToggleAudio={toggleAudio}
+                  onStartCamera={startCamera}
+                  onStopCamera={stopCamera}
+                  onOpenFileManager={openFileManager}
+                  onRemove={handleRemoveDevice}
+                />
+              );
+            })}
+          </AnimatePresence>
         </div>
       </section>
 
@@ -412,99 +437,146 @@ export default function DevicePage() {
           {t("devices.wifiDevices")}
         </h2>
 
-        {showWifiInput && (
-          <div className="flex items-center gap-2">
-            <Input
-              className="flex-1"
-              placeholder={t("devices.inputIpPlaceholder")}
-              value={wifiIp}
-              onChange={setWifiIp}
-              onKeyDown={(e) => e.key === "Enter" && connectWifiDevice()}
-            />
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={connectWifiDevice}
-            >
-              {t("devices.connectBtn")}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setShowWifiInput(false);
-                setWifiIp("");
-              }}
-            >
-              {t("devices.cancel")}
-            </Button>
-          </div>
-        )}
+        {/* One row for both states: the add button's box grows into the input row on the
+            drawer curve; content that exists on one side only fades out early on the way
+            out and fades in once the box is mostly there. */}
+        <motion.div
+          layout={!reduce}
+          transition={{ layout: ROW_LAYOUT }}
+          className="relative"
+        >
+          <AnimatePresence initial={false} mode="popLayout">
+            {showWifiInput ? (
+              <motion.div
+                key="input"
+                layout={!reduce}
+                transition={{ layout: ROW_LAYOUT }}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1, transition: reduce ? ROW_FADE : ROW_CONTENT_IN }}
+                exit={{ opacity: 0, transition: ROW_CONTENT_OUT }}
+              >
+                <PresenceGate>
+                  {({ isPresent }) => (
+                    // The row stays on screen for a moment after it starts folding.
+                    <div inert={!isPresent} className="flex items-center gap-2">
+                      <Input
+                        className="flex-1"
+                        placeholder={t("devices.inputIpPlaceholder")}
+                        value={wifiIp}
+                        onChange={setWifiIp}
+                        autoFocus
+                        onKeyDown={(e) => e.key === "Enter" && connectWifiDevice()}
+                      />
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={connectWifiDevice}
+                      >
+                        {t("devices.connectBtn")}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setShowWifiInput(false);
+                          setWifiIp("");
+                        }}
+                      >
+                        {t("devices.cancel")}
+                      </Button>
+                    </div>
+                  )}
+                </PresenceGate>
+              </motion.div>
+            ) : (
+              <motion.div
+                key="add"
+                layout={!reduce}
+                transition={{ layout: ROW_LAYOUT }}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1, transition: reduce ? ROW_FADE : ROW_CONTENT_IN }}
+                exit={{ opacity: 0, transition: ROW_CONTENT_OUT }}
+              >
+                <Button
+                  ref={addWifiRef}
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowWifiInput(true)}
+                >
+                  <Plus size={14} />
+                  {t("devices.addWifiDevice")}
+                </Button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </motion.div>
 
-        {!showWifiInput && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="self-start"
-            onClick={() => setShowWifiInput(true)}
-          >
-            <Plus size={14} />
-            {t("devices.addWifiDevice")}
-          </Button>
-        )}
-
-        <div className="flex flex-col gap-3" id="wifi-devices">
-          {wifiDevices.map((device) => {
-            // device.status is already updated with latest ADB status
-            return (
-              <DeviceCard
-                key={device.id}
-                device={device}
-                isConnected={device.status === "device"}
-                isMirroring={mirroringDevices.includes(device.id)}
-                isConnecting={connectingDevices.includes(device.id)}
-                isStopping={stoppingDevices.has(device.id)}
-                onConnect={connectDevice}
-                onDisconnect={disconnectDevice}
-                onStartRecord={startRecord}
-                onStopRecord={stopRecord}
-                onToggleAudio={toggleAudio}
-                onStartCamera={startCamera}
-                onStopCamera={stopCamera}
-                onOpenFileManager={openFileManager}
-                onRemove={handleRemoveDevice}
-              />
-            );
-          })}
-        </div>
+        {/* Position only: a card joining grows the list, which must not scale the cards. */}
+        <motion.div
+          layout={reduce ? false : "position"}
+          transition={{ layout: ROW_LAYOUT }}
+          className="relative flex flex-col gap-3"
+          id="wifi-devices"
+        >
+          <AnimatePresence initial={false} mode="popLayout">
+            {wifiDevices.map((device) => {
+              // device.status is already updated with latest ADB status
+              return (
+                <DeviceCard
+                  key={device.id}
+                  device={device}
+                  isConnected={device.status === "device"}
+                  isMirroring={mirroringDevices.includes(device.id)}
+                  isConnecting={connectingDevices.includes(device.id)}
+                  isStopping={stoppingDevices.has(device.id)}
+                  onConnect={connectDevice}
+                  onDisconnect={disconnectDevice}
+                  onStartRecord={startRecord}
+                  onStopRecord={stopRecord}
+                  onToggleAudio={toggleAudio}
+                  onStartCamera={startCamera}
+                  onStopCamera={stopCamera}
+                  onOpenFileManager={openFileManager}
+                  onRemove={handleRemoveDevice}
+                />
+              );
+            })}
+          </AnimatePresence>
+        </motion.div>
       </section>
 
-      {allDevices.length === 0 && (
-        <motion.div
-          initial={reduce ? false : { opacity: 0, y: 4 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.2, ease: EASE_OUT }}
-          className="flex flex-col items-center gap-3 py-16 text-muted-foreground"
-        >
-          {isInitializing ? (
-            <>
-              <Loader size={48} label={t("devices.detectingDevices")} />
-              <p className="text-sm">{t("devices.detectingDevices")}</p>
-            </>
-          ) : (
-            <>
-              <Smartphone size={48} strokeWidth={1.2} className="opacity-30" />
-              <p className="text-sm text-foreground">{t("devices.noDevices")}</p>
-              <span className="text-xs">{t("devices.noDevicesDesc")}</span>
-            </>
-          )}
-        </motion.div>
-      )}
+      <AnimatePresence>
+        {allDevices.length === 0 && (
+          <motion.div
+            key="empty"
+            layout={reduce ? false : "position"}
+            initial={reduce ? false : { opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, transition: { duration: 0.15, ease: EASE_OUT } }}
+            transition={{ duration: 0.2, ease: EASE_OUT, layout: ROW_LAYOUT }}
+            className="flex flex-col items-center gap-3 py-16 text-muted-foreground"
+          >
+            {isInitializing ? (
+              <>
+                <Loader size={48} label={t("devices.detectingDevices")} />
+                <p className="text-sm">{t("devices.detectingDevices")}</p>
+              </>
+            ) : (
+              <>
+                <Smartphone size={48} strokeWidth={1.2} className="opacity-30" />
+                <p className="text-sm text-foreground">{t("devices.noDevices")}</p>
+                <span className="text-xs">{t("devices.noDevicesDesc")}</span>
+              </>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {fileManagerDevice && (
         <FileManager
           deviceId={fileManagerDevice.id}
           deviceName={fileManagerDevice.name}
+          sourceRef={fileManagerDevice.source}
           onClose={closeFileManager}
         />
       )}
