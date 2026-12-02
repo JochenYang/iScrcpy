@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-02
+
+### Changed
+
+- Pages and the Display settings tabs: the selected panel enters from the side of the chosen tab instead of switching instantly; the hidden page still leaves at once, so kept-alive pages never remount
+- The file manager grows out of the folder button on the device card — panel and content together, on the shared-surface spring — and folds back into it; while it is opening the list area holds still, and directory listings slide in by folder depth (a deeper folder from the right, ancestors from the left)
+- Dialogs (close confirmation, update check, new folder, clear logs) grow out of the button that opened them and fold back into it; a close confirmation opened with Alt+F4 returns focus to the window's close button
+- Device card controls join and leave with a short glide instead of jumping; a removed card shrinks out and the cards below slide up; the status badge morphs its label letter by letter
+- The "add Wi-Fi device" button expands into its input row and folds back into the button, which receives focus again
+- Every new transition drops travel and scaling under the OS reduced-motion setting and keeps keyboard focus returning to the control that started it
+
 ## [1.4.5] - 2026-12-01
 
 ### Changed
