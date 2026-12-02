@@ -1,23 +1,23 @@
 {
-  "version": "1.4.5",
+  "version": "1.5.0",
   "releaseNotes": {
-    "en-US": "### Changed\n\n- The startup splash shows a slogan under the wordmark in your system language\n- Release notes in the update dialog are rendered as formatted text instead of raw markdown\n\n### Fixed\n\n- Light-theme installs showed a dark frame for a moment at every launch: a CSP hash mismatch silently blocked the theme script in the packaged build. The first frame is now always in the saved theme",
-    "zh-CN": "### 变更\n\n- 启动动画在 wordmark 下方新增跟随系统语言的 slogan\n- 更新弹窗中的更新说明改为格式化文本显示，不再是 markdown 原文\n\n### 修复\n\n- 浅色主题安装版每次启动会闪一下深色画面：CSP 哈希不匹配导致打包版中的主题脚本被静默拦截。现在首帧始终为保存的主题色",
-    "ja-JP": "### 変更\n\n- 起動スプラッシュのワードマーク下に、システム言語のスローガンを表示\n- 更新ダイアログのリリースノートをマークダウンではなく整形されたテキストで表示\n\n### 修正\n\n- ライトテーマのインストール版で起動直後に暗いフレームが一瞬表示されていた問題を修正。CSP ハッシュの不一致によりテーマスクリプトがパッケージ版で黙ってブロックされていました。最初のフレームから保存済みテーマで表示します",
-    "ko-KR": "### 변경\n\n- 시작 스플래시의 워드마크 아래에 시스템 언어의 슬로건 표시\n- 업데이트 대화상자의 릴리스 노트를 마크다운 원문 대신 서식 있는 텍스트로 표시\n\n### 수정\n\n- 라이트 테마 설치版에서 시작 시 어두운 프레임이 잠깐 보이던 문제 수정. CSP 해시 불일치로 패키지 버전의 테마 스크립트가 조용히 차단되었습니다. 이제 첫 프레임부터 저장된 테마로 표시됩니다",
-    "es-ES": "### Cambios\n\n- La pantalla de inicio muestra un eslogan bajo el nombre de la app en el idioma del sistema\n- Las notas de versión del diálogo de actualización se muestran como texto con formato en lugar de markdown sin procesar\n\n### Corregido\n\n- Las instalaciones con tema claro mostraban un fotograma oscuro al iniciar: una discrepancia del hash CSP bloqueaba en silencio el script de tema en la versión empaquetada. Ahora el primer fotograma usa siempre el tema guardado",
-    "fr-FR": "### Changements\n\n- L'écran de démarrage affiche un slogan sous le nom de l'application, dans la langue du système\n- Les notes de version de la boîte de mise à jour s'affichent en texte formaté et non plus en markdown brut\n\n### Corrigé\n\n- Les installations en thème clair affichaient une image sombre au lancement : une différence de hachage CSP bloquait silencieusement le script de thème dans la version empaquetée. La première image utilise désormais toujours le thème enregistré",
-    "tr-TR": "### Değişiklikler\n\n- Açılış ekranında uygulama adının altında sistem dilinde bir slogan gösteriliyor\n- Güncelleme iletişim kutusundaki sürüm notları ham markdown yerine biçimlendirilmiş metin olarak gösteriliyor\n\n### Düzeltildi\n\n- Açık tema kurulumlarında her açılışta bir anlık koyu kare görünüyordu: CSP karması uyuşmazlığı tema betiğini paketlenmiş sürümde sessizce engelliyordu. İlk kare artık her zaman kayıtlı temayla çiziliyor"
+    "en-US": "### Changed\n\n- Pages and settings tabs enter from the side of the chosen tab instead of switching instantly\n- The file manager grows out of the folder button and folds back into it; folder listings slide in by depth\n- Dialogs (close confirmation, update check, new folder, clear logs) grow out of the button that opened them and fold back into it\n- Device card controls glide into place instead of jumping; removed cards shrink out and the others slide up\n- The add-Wi-Fi-device button expands into its input row and folds back into the button",
+    "zh-CN": "### 变更\n\n- 页面与设置标签从所选标签一侧滑入，不再是瞬间切换\n- 文件管理器从文件夹图标处长出并缩回，目录列表按层级左右滑入\n- 弹窗（关闭确认、检查更新、新建文件夹、清除日志）从触发它的按钮处长出并缩回\n- 设备卡片按钮平滑进出不再跳动，移除的卡片缩小退出、其余上滑补位\n- 添加 WiFi 设备按钮原地展开为输入行，关闭时折回按钮",
+    "ja-JP": "### 変更\n\n- ページと設定タブは、選択したタブ側からスライドインするようになりました\n- ファイルマネージャーはフォルダーボタンから拡大して開き、閉じるときは同じボタンに縮小します。フォルダー一覧は階層に応じて左右にスライドします\n- ダイアログ（終了確認、更新確認、新規フォルダー、ログ消去）は、開いたボタンから拡大して表示され、閉じるときは同じボタンに縮小します\n- デバイスカードのボタンはジャンプせずにスムーズに出入りし、削除されたカードは縮小して消え、下のカードが上がります\n- Wi-Fi デバイス追加ボタンは入力行に展開され、閉じるときはボタンに折りたたまれます",
+    "ko-KR": "### 변경\n\n- 페이지와 설정 탭이 선택한 탭 쪽에서 슬라이드하여 들어옵니다\n- 파일 관리자가 폴더 버튼에서 확대되어 열리고 닫을 때 다시 버튼으로 접힙니다. 폴더 목록은 깊이에 따라 좌우로 슬라이드합니다\n- 대화상자(종료 확인, 업데이트 확인, 새 폴더, 로그 지우기)가 연 버튼에서 확대되어 열리고 닫을 때 다시 버튼으로 접힙니다\n- 기기 카드의 버튼이 튀지 않고 부드럽게 들어오고 나가며, 제거된 카드는 줄어들며 사라지고 아래 카드가 올라옵니다\n- Wi-Fi 기기 추가 버튼이 입력 행으로 펼쳐지고 닫을 때 버튼으로 접힙니다",
+    "es-ES": "### Cambios\n\n- Las páginas y las pestañas de ajustes entran desde el lado de la pestaña elegida en lugar de cambiar al instante\n- El gestor de archivos crece desde el botón de carpeta y se pliega de vuelta en él; las listas de carpetas se deslizan según la profundidad\n- Los diálogos (confirmación de cierre, búsqueda de actualizaciones, nueva carpeta, borrar registros) crecen desde el botón que los abrió y se pliegan de vuelta en él\n- Los controles de la tarjeta de dispositivo entran y salen con un desplazamiento suave en lugar de saltar; las tarjetas eliminadas se encogen al salir y las demás suben\n- El botón de añadir dispositivo Wi-Fi se expande en su fila de entrada y se pliega de vuelta en el botón",
+    "fr-FR": "### Changements\n\n- Les pages et les onglets des réglages entrent depuis le côté de l'onglet choisi au lieu de basculer instantanément\n- Le gestionnaire de fichiers grandit depuis le bouton du dossier et se replie dedans ; les listes de dossiers glissent selon la profondeur\n- Les dialogues (confirmation de fermeture, recherche de mise à jour, nouveau dossier, effacer les journaux) grandissent depuis le bouton qui les a ouverts et se replient dedans\n- Les contrôles de la carte d'appareil arrivent et repartent en glissant au lieu de sauter ; les cartes supprimées rétrécissent en partant et les autres remontent\n- Le bouton d'ajout d'appareil Wi-Fi se déploie en champ de saisie et se replie dans le bouton",
+    "tr-TR": "### Değişiklikler\n\n- Sayfalar ve ayar sekmeleri anında değişmek yerine seçilen sekmenin tarafından kayarak giriyor\n- Dosya yöneticisi klasör düğmesinden büyüyerek açılıyor ve kapanırken aynı düğme içine katlanıyor; klasör listeleri derinliğe göre kayıyor\n- İletişim kutuları (kapatma onayı, güncelleme kontrolü, yeni klasör, günlükleri temizle) onları açan düğmeden büyüyerek açılıyor ve aynı düğme içine katlanıyor\n- Cihaz kartı denetimleri zıplamak yerine kayarak girip çıkıyor; kaldırılan kartlar küçülerek kayboluyor ve diğerleri yukarı kayıyor\n- Wi-Fi cihaz ekle düğmesi giriş satırına açılıyor ve kapanırken düğme içine katlanıyor"
   },
   "downloadUrl": {
-    "windows": "https://github.com/JochenYang/iScrcpy/releases/download/v1.4.5/iScrcpy-1.4.5-win-x64.exe",
-    "mac": "https://github.com/JochenYang/iScrcpy/releases/download/v1.4.5/iScrcpy-1.4.5-mac-x64.dmg",
-    "linux": "https://github.com/JochenYang/iScrcpy/releases/download/v1.4.5/iScrcpy-1.4.5-linux-x86_64.AppImage"
+    "windows": "https://github.com/JochenYang/iScrcpy/releases/download/v1.5.0/iScrcpy-1.5.0-win-x64.exe",
+    "mac": "https://github.com/JochenYang/iScrcpy/releases/download/v1.5.0/iScrcpy-1.5.0-mac-x64.dmg",
+    "linux": "https://github.com/JochenYang/iScrcpy/releases/download/v1.5.0/iScrcpy-1.5.0-linux-x86_64.AppImage"
   },
-  "publishedAt": "2026-12-01T13:08:09.798Z",
+  "publishedAt": "2026-12-02T04:49:29.309Z",
   "sha256": {
-    "windows": "5c275ca7ba7192cb2d93c678d3526198fec932ef2351d276aec3892be5f539b2",
-    "mac": "fe8ef222c79c8e887f6bb5e45ab9b7c8a26b0c36b55f853741272b3a15f22a3d",
-    "linux": "b0fcfe25c538b8f1392ee403729ee02ab92156a8ebe013beb83b19761b871997"
+    "windows": "26b666b21af2439019bab3c667df1105398935888ecfa816d61917bf73b68bf1",
+    "mac": "9155255ba41296a9f43bb195c3153c02954749f7ead7dce25d91457ad22646ae",
+    "linux": "71ce914aa53dbf89ac2f920dcad8b40143090e7aaf31877d98d4f86c0b08f750"
   }
 }
