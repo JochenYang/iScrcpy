@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-02
+
+### Fixed
+
+- File manager: deleting a file or folder whose name contains a space showed "deleted" but left it on the device. `adb shell` joins its arguments and the device shell splits them again, so the path was cut at the space and `rm -f` on the halves exited 0. The path now travels as one quoted word (`electron/shellQuote.ts`, unit-tested against spaces, quotes and shell metacharacters); creating a folder with spaces is fixed the same way
+- Device paths are no longer "sanitized" by stripping characters such as `(`, `)` or `$` out of them, which silently pointed the operation at a different file. Upload and download pass the path through unchanged
+
 ## [1.5.0] - 2026-12-02
 
 ### Changed

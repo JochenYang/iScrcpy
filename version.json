@@ -1,23 +1,18 @@
 {
-  "version": "1.5.0",
+  "version": "1.5.1",
   "releaseNotes": {
-    "en-US": "### Changed\n\n- Pages and settings tabs enter from the side of the chosen tab instead of switching instantly\n- The file manager grows out of the folder button and folds back into it; folder listings slide in by depth\n- Dialogs (close confirmation, update check, new folder, clear logs) grow out of the button that opened them and fold back into it\n- Device card controls glide into place instead of jumping; removed cards shrink out and the others slide up\n- The add-Wi-Fi-device button expands into its input row and folds back into the button",
-    "zh-CN": "### 变更\n\n- 页面与设置标签从所选标签一侧滑入，不再是瞬间切换\n- 文件管理器从文件夹图标处长出并缩回，目录列表按层级左右滑入\n- 弹窗（关闭确认、检查更新、新建文件夹、清除日志）从触发它的按钮处长出并缩回\n- 设备卡片按钮平滑进出不再跳动，移除的卡片缩小退出、其余上滑补位\n- 添加 WiFi 设备按钮原地展开为输入行，关闭时折回按钮",
-    "ja-JP": "### 変更\n\n- ページと設定タブは、選択したタブ側からスライドインするようになりました\n- ファイルマネージャーはフォルダーボタンから拡大して開き、閉じるときは同じボタンに縮小します。フォルダー一覧は階層に応じて左右にスライドします\n- ダイアログ（終了確認、更新確認、新規フォルダー、ログ消去）は、開いたボタンから拡大して表示され、閉じるときは同じボタンに縮小します\n- デバイスカードのボタンはジャンプせずにスムーズに出入りし、削除されたカードは縮小して消え、下のカードが上がります\n- Wi-Fi デバイス追加ボタンは入力行に展開され、閉じるときはボタンに折りたたまれます",
-    "ko-KR": "### 변경\n\n- 페이지와 설정 탭이 선택한 탭 쪽에서 슬라이드하여 들어옵니다\n- 파일 관리자가 폴더 버튼에서 확대되어 열리고 닫을 때 다시 버튼으로 접힙니다. 폴더 목록은 깊이에 따라 좌우로 슬라이드합니다\n- 대화상자(종료 확인, 업데이트 확인, 새 폴더, 로그 지우기)가 연 버튼에서 확대되어 열리고 닫을 때 다시 버튼으로 접힙니다\n- 기기 카드의 버튼이 튀지 않고 부드럽게 들어오고 나가며, 제거된 카드는 줄어들며 사라지고 아래 카드가 올라옵니다\n- Wi-Fi 기기 추가 버튼이 입력 행으로 펼쳐지고 닫을 때 버튼으로 접힙니다",
-    "es-ES": "### Cambios\n\n- Las páginas y las pestañas de ajustes entran desde el lado de la pestaña elegida en lugar de cambiar al instante\n- El gestor de archivos crece desde el botón de carpeta y se pliega de vuelta en él; las listas de carpetas se deslizan según la profundidad\n- Los diálogos (confirmación de cierre, búsqueda de actualizaciones, nueva carpeta, borrar registros) crecen desde el botón que los abrió y se pliegan de vuelta en él\n- Los controles de la tarjeta de dispositivo entran y salen con un desplazamiento suave en lugar de saltar; las tarjetas eliminadas se encogen al salir y las demás suben\n- El botón de añadir dispositivo Wi-Fi se expande en su fila de entrada y se pliega de vuelta en el botón",
-    "fr-FR": "### Changements\n\n- Les pages et les onglets des réglages entrent depuis le côté de l'onglet choisi au lieu de basculer instantanément\n- Le gestionnaire de fichiers grandit depuis le bouton du dossier et se replie dedans ; les listes de dossiers glissent selon la profondeur\n- Les dialogues (confirmation de fermeture, recherche de mise à jour, nouveau dossier, effacer les journaux) grandissent depuis le bouton qui les a ouverts et se replient dedans\n- Les contrôles de la carte d'appareil arrivent et repartent en glissant au lieu de sauter ; les cartes supprimées rétrécissent en partant et les autres remontent\n- Le bouton d'ajout d'appareil Wi-Fi se déploie en champ de saisie et se replie dans le bouton",
-    "tr-TR": "### Değişiklikler\n\n- Sayfalar ve ayar sekmeleri anında değişmek yerine seçilen sekmenin tarafından kayarak giriyor\n- Dosya yöneticisi klasör düğmesinden büyüyerek açılıyor ve kapanırken aynı düğme içine katlanıyor; klasör listeleri derinliğe göre kayıyor\n- İletişim kutuları (kapatma onayı, güncelleme kontrolü, yeni klasör, günlükleri temizle) onları açan düğmeden büyüyerek açılıyor ve aynı düğme içine katlanıyor\n- Cihaz kartı denetimleri zıplamak yerine kayarak girip çıkıyor; kaldırılan kartlar küçülerek kayboluyor ve diğerleri yukarı kayıyor\n- Wi-Fi cihaz ekle düğmesi giriş satırına açılıyor ve kapanırken düğme içine katlanıyor"
+    "en-US": "### Fixed\n\n- Deleting a file or folder whose name contains a space reported success but left it on the device; the path now reaches the device as one quoted word (creating folders with spaces is fixed the same way)\n- Device paths are no longer altered by stripping characters such as parentheses, so upload, download and delete act on the file you picked",
+    "zh-CN": "### 修复\n\n- 删除名称带空格的文件或文件夹时提示成功但实际未删除：路径现在作为单个引号词传给设备（新建带空格的文件夹同步修复）\n- 不再从设备路径中删除括号等字符，上传、下载、删除都作用于你选中的那个文件",
+    "ja-JP": "### 修正\n\n- 名前にスペースを含むファイルやフォルダーを削除すると成功と表示されるのに実際には削除されていなかった問題を修正。パスは 1 つの引用符付きの単語としてデバイスに渡ります（スペースを含むフォルダーの作成も同様に修正）\n- デバイスのパスから括弧などの文字を取り除かなくなりました。アップロード、ダウンロード、削除は選択したファイルに対して行われます",
+    "ko-KR": "### 수정\n\n- 이름에 공백이 포함된 파일이나 폴더를 삭제할 때 성공으로 표시되지만 실제로는 삭제되지 않던 문제 수정. 경로가 하나의 따옴표로 묶인 단어로 기기에 전달됩니다 (공백이 포함된 폴더 생성도 동일하게 수정)\n- 기기 경로에서 괄호 등의 문자를 제거하지 않습니다. 업로드, 다운로드, 삭제가 선택한 파일에 적용됩니다",
+    "es-ES": "### Corregido\n\n- Eliminar un archivo o carpeta cuyo nombre contiene un espacio indicaba éxito pero lo dejaba en el dispositivo; la ruta ahora llega al dispositivo como una sola palabra entrecomillada (crear carpetas con espacios se corrige igual)\n- Las rutas del dispositivo ya no se alteran eliminando caracteres como paréntesis; subir, descargar y eliminar actúan sobre el archivo elegido",
+    "fr-FR": "### Corrigé\n\n- La suppression d'un fichier ou dossier dont le nom contient une espace indiquait un succès alors que l'élément restait sur l'appareil ; le chemin arrive désormais sur l'appareil comme un seul mot entre guillemets (la création de dossiers avec espaces est corrigée de la même façon)\n- Les chemins de l'appareil ne sont plus modifiés en supprimant des caractères comme les parenthèses ; envoyer, télécharger et supprimer agissent bien sur le fichier choisi",
+    "tr-TR": "### Düzeltildi\n\n- Adında boşluk bulunan bir dosya veya klasörü silmek başarılı görünüyor ama öğe cihazda kalıyordu; yol artık tek bir tırnak içine alınmış sözcük olarak cihaza iletiliyor (boşluk içeren klasör oluşturma da aynı şekilde düzeltildi)\n- Cihaz yollarından parantez gibi karakterler artık çıkarılmıyor; yükleme, indirme ve silme seçtiğiniz dosya üzerinde çalışıyor"
   },
   "downloadUrl": {
-    "windows": "https://github.com/JochenYang/iScrcpy/releases/download/v1.5.0/iScrcpy-1.5.0-win-x64.exe",
-    "mac": "https://github.com/JochenYang/iScrcpy/releases/download/v1.5.0/iScrcpy-1.5.0-mac-x64.dmg",
-    "linux": "https://github.com/JochenYang/iScrcpy/releases/download/v1.5.0/iScrcpy-1.5.0-linux-x86_64.AppImage"
+    "windows": "https://github.com/JochenYang/iScrcpy/releases/download/v1.5.1/iScrcpy-1.5.1-win-x64.exe",
+    "mac": "https://github.com/JochenYang/iScrcpy/releases/download/v1.5.1/iScrcpy-1.5.1-mac-x64.dmg",
+    "linux": "https://github.com/JochenYang/iScrcpy/releases/download/v1.5.1/iScrcpy-1.5.1-linux-x86_64.AppImage"
   },
-  "publishedAt": "2026-12-02T04:49:29.309Z",
-  "sha256": {
-    "windows": "26b666b21af2439019bab3c667df1105398935888ecfa816d61917bf73b68bf1",
-    "mac": "9155255ba41296a9f43bb195c3153c02954749f7ead7dce25d91457ad22646ae",
-    "linux": "71ce914aa53dbf89ac2f920dcad8b40143090e7aaf31877d98d4f86c0b08f750"
-  }
+  "publishedAt": "2026-12-02T06:00:00.000Z"
 }
