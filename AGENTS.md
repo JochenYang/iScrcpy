@@ -9,7 +9,7 @@ This file is the entry point: routing and hard rules only. Topic details live in
 1. Project overview: `README.md` (features, quick start, project structure)
 2. Architecture facts: `docs/architecture.md` (processes, IPC contract, device-status pipeline, session lifecycle, packaging)
 3. Development & operations: `docs/development.md` (commands, verification gate, Tailwind/beUI workflow and patch checklist, i18n, release)
-4. Design system: `docs/design-system.md` (tokens, components, patterns, theme/sound policy)
+4. Design system: `docs/design-system.md` (tokens, components, patterns, theme/sound policy); `DESIGN.md` at the repo root is its machine-readable token mirror for coding agents (run `npx @google/design.md lint DESIGN.md` after touching it)
 5. Current tasks: `docs/plans/` (status, work items, acceptance)
 6. Index of all documentation: `docs/README.md`
 

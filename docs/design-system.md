@@ -1,7 +1,10 @@
 # Design system
 
 How the UI is built and which rules keep it consistent. Current facts only; the
-decision trail is in `docs/plans/beui-incremental-migration.md`.
+decision trail is in `docs/plans/beui-incremental-migration.md`. The palette, type scale,
+radii, spacing, motion and component tokens are mirrored in `DESIGN.md` (repo root) in
+the [design.md](https://github.com/google-labs-code/design.md) format for coding agents;
+change both together, and treat `src/styles/index.css` / `src/lib/ease.ts` as the runtime truth.
 
 ## Principles
 
